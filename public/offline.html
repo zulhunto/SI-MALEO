@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Offline - SI MALEO SMK Negeri 1 Gorontalo</title>
+    <link rel="icon" type="image/png" href="/logo%20aplikasi/SIDEBAR_LOGO_CROPPED.png">
+    <link rel="shortcut icon" href="/favicon.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #499a13;
+            --primary-hover: #3d8210;
+            --bg-color: #f8fafc;
+            --card-bg: #ffffff;
+            --text-main: #0f172a;
+            --text-sub: #64748b;
+            --border-color: #e2e8f0;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-color: #0b0f19;
+                --card-bg: #111827;
+                --text-main: #f8fafc;
+                --text-sub: #94a3b8;
+                --border-color: #1f293d;
+            }
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Poppins', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .offline-card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 24px;
+            padding: 40px 32px;
+            max-width: 440px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.03);
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        .logo-wrap {
+            width: 72px;
+            height: 72px;
+            margin: 0 auto 20px;
+            border-radius: 18px;
+            background: rgba(73, 154, 19, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid rgba(73, 154, 19, 0.2);
+        }
+
+        .logo-wrap img {
+            width: 50px;
+            height: 50px;
+            object-fit: contain;
+        }
+
+        .badge-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 12px;
+            background: #fef2f2;
+            color: #dc2626;
+            border: 1px solid #fee2e2;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-bottom: 16px;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            .badge-status {
+                background: rgba(220, 38, 38, 0.15);
+                color: #f87171;
+                border-color: rgba(220, 38, 38, 0.3);
+            }
+        }
+
+        .badge-status span {
+            width: 7px;
+            height: 7px;
+            background-color: #dc2626;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        h1 {
+            font-size: 20px;
+            font-weight: 800;
+            margin-bottom: 8px;
+            letter-spacing: -0.3px;
+        }
+
+        p {
+            font-size: 13px;
+            color: var(--text-sub);
+            line-height: 1.6;
+            margin-bottom: 28px;
+        }
+
+        .btn-reload {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            padding: 12px 20px;
+            border-radius: 14px;
+            background-color: var(--primary);
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 700;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px rgba(73, 154, 19, 0.3);
+        }
+
+        .btn-reload:hover {
+            background-color: var(--primary-hover);
+            transform: translateY(-1px);
+        }
+
+        .btn-reload:active {
+            transform: scale(0.98);
+        }
+
+        .app-footer {
+            margin-top: 24px;
+            font-size: 11px;
+            color: var(--text-sub);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+    <div class="offline-card">
+        <div class="logo-wrap">
+            <img src="/logo%20aplikasi/SIDEBAR_LOGO_CROPPED.png" alt="Logo SI MALEO">
+        </div>
+
+        <div class="badge-status">
+            <span></span>
+            Koneksi Terputus
+        </div>
+
+        <h1>Anda Sedang Offline</h1>
+        <p>
+            Perangkat Anda tidak terhubung ke jaringan internet atau server sekolah. Pastikan koneksi Wi-Fi atau jaringan lokal sekolah Anda aktif.
+        </p>
+
+        <button class="btn-reload" onclick="window.location.reload()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+            </svg>
+            Coba Muat Ulang Halaman
+        </button>
+
+        <div class="app-footer">
+            SI MALEO &bull; SMK Negeri 1 Gorontalo
+        </div>
+    </div>
+
+    <script>
+        // Otomatis reload saat perangkat kembali online
+        window.addEventListener('online', function() {
+            window.location.reload();
+        });
+    </script>
+</body>
+</html>
