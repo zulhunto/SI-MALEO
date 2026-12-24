@@ -487,7 +487,7 @@ function saveAnalisis() {
                 </div>
                 <div class="min-w-0 flex-1">
                     <h4 class="text-xs font-bold text-slate-900 flex items-center gap-2 flex-wrap">
-                        <span>Penyesuaian Volume oleh Waka</span>
+                        <span>Penyesuaian Volume / Satuan oleh Waka</span>
                         <span class="text-slate-300 font-normal">•</span>
                         <span class="text-amber-700 font-semibold text-[11px]">{{ adjustedCatatanItems.length }} barang disesuaikan</span>
                     </h4>
@@ -741,7 +741,7 @@ function saveAnalisis() {
                                                         </div>
                                                         <div v-else-if="canEdit && !program.dikunci_pengaju" class="pt-0.5 flex items-center justify-between gap-3 flex-wrap bg-white border border-slate-200/80 rounded-lg px-3.5 py-2.5 w-full">
                                                             <span class="text-xs text-slate-500">
-                                                                {{ isAdjustedByWaka(item) ? 'Penyesuaian volume telah ditetapkan Waka. ' : '' }}Analisis penggunaan bersifat opsional.
+                                                                {{ isAdjustedByWaka(item) ? 'Penyesuaian volume/satuan telah ditetapkan Waka. ' : '' }}Analisis penggunaan bersifat opsional.
                                                             </span>
                                                             <button @click="openAnalisisModal(item, program)" 
                                                                     class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer shrink-0">
@@ -921,7 +921,7 @@ function saveAnalisis() {
                                         </div>
                                         <div v-else-if="canEdit && !program.dikunci_pengaju" class="p-3 rounded-xl bg-white border border-slate-200/80 space-y-2">
                                             <p class="text-[11px] text-slate-500 leading-snug">
-                                                {{ isAdjustedByWaka(item) ? 'Volume sudah ditetapkan Waka. ' : '' }}Analisis penggunaan bersifat opsional.
+                                                {{ isAdjustedByWaka(item) ? 'Volume/satuan sudah ditetapkan Waka. ' : '' }}Analisis penggunaan bersifat opsional.
                                             </p>
                                             <button @click="openAnalisisModal(item, program)" 
                                                     class="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer">
