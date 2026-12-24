@@ -292,9 +292,9 @@ function toggleAllPrograms() {
                                 <td class="py-3 px-4 text-center whitespace-nowrap">
                                     <span class="font-bold text-slate-800">{{ item.volume }}</span>
                                     <span class="text-slate-400 ml-1">{{ item.satuan }}</span>
-                                    <span v-if="item.volume_usulan !== null && (item.volume_usulan != item.volume || item.satuan_usulan !== item.satuan)"
+                                    <span v-if="item.volume_usulan !== null && (item.volume_usulan != item.volume || (item.satuan_usulan && item.satuan_usulan !== item.satuan))"
                                           class="block text-[10px] text-amber-700 mt-0.5">
-                                        Usulan: {{ item.volume_usulan }} {{ item.satuan_usulan }}
+                                        Usulan: {{ item.volume_usulan }} {{ item.satuan_usulan || item.satuan }}
                                     </span>
                                 </td>
                                 <td class="py-3 px-4 text-center whitespace-nowrap">

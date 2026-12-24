@@ -292,6 +292,7 @@ Route::middleware('auth')->group(function () {
     // RKA Submission (Kaprog & Koordinator Mapel)
     Route::prefix('rka')->name('rka.')->group(function () {
         Route::get('/pengajuan', [RkaSubmissionController::class, 'index'])->name('pengajuan');
+        Route::get('/template-doc', [RkaSubmissionController::class, 'downloadTemplateDoc'])->name('templateDoc');
         Route::get('/program/create', [RkaSubmissionController::class, 'createProgram'])->name('program.create');
         Route::get('/program/{id}/edit', [RkaSubmissionController::class, 'editProgram'])->name('program.edit');
         Route::post('/program', [RkaSubmissionController::class, 'saveProgram'])->name('saveProgram');

@@ -260,10 +260,7 @@ function saveProgram() {
             it.satuan = it.satuan_type || it.satuan || 'Unit';
         }
         // Wajib jika barang disetujui dengan catatan dan mewajibkan analisis penggunaan
-        const isAdjusted = it.volume_usulan !== null && it.volume_usulan !== undefined
-            && (Number(it.volume_usulan) !== Number(it.volume) || it.satuan_usulan !== it.satuan);
-        const requiresAnalisis = Boolean(it.wajib_analisis) || !isAdjusted;
-        if (it.keputusan === 'disetujui_dengan_catatan' && requiresAnalisis && !it.analisis_penggunaan?.trim()) {
+        if (it.keputusan === 'disetujui_dengan_catatan' && Boolean(it.wajib_analisis) && !it.analisis_penggunaan?.trim()) {
             addToast(`Barang "${it.kebutuhan}" pada baris ${i + 1} berstatus Disetujui dengan Catatan. Anda wajib menyertakan analisis penggunaan sesuai catatan Waka Sarpras.`, 'warning');
             return;
         }
@@ -599,8 +596,8 @@ function formatDate(dateStr) {
                                 <div class="flex items-center justify-between flex-wrap gap-2">
                                     <label class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                                         <AlertCircle class="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                                        <span>Analisis Penggunaan ({{ (item.wajib_analisis || item.volume_usulan === null) ? 'Wajib - Sesuai Catatan Waka' : 'Opsional - Volume/Satuan Disesuaikan Waka' }})</span>
-                                        <span v-if="item.wajib_analisis || item.volume_usulan === null" class="text-rose-500 font-extrabold">*</span>
+                                        <span>Analisis Penggunaan ({{ item.wajib_analisis ? 'Wajib - Sesuai Catatan Waka' : 'Opsional' }})</span>
+                                        <span v-if="item.wajib_analisis" class="text-rose-500 font-extrabold">*</span>
                                     </label>
                                     <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-600">
                                         <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
@@ -608,12 +605,12 @@ function formatDate(dateStr) {
                                     </span>
                                 </div>
 
-                                <!-- Box Penyesuaian Volume/Satuan oleh Waka -->
-                                <div v-if="item.volume_usulan !== null && (Number(item.volume_usulan) !== Number(item.volume) || item.satuan_usulan !== item.satuan)"
+                                <!-- Box Penyesuaian Volume oleh Waka -->
+                                <div v-if="item.volume_usulan !== null && (Number(item.volume_usulan) !== Number(item.volume) || (item.satuan_usulan && item.satuan_usulan !== item.satuan))"
                                      class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 text-xs text-slate-700 flex items-center gap-2">
                                     <span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>
                                     <span>
-                                        Disetujui sebanyak <strong class="text-slate-900">{{ item.volume }} {{ item.satuan }}</strong> (diubah oleh Waka dari usulan awal <span class="line-through text-slate-400">{{ item.volume_usulan }} {{ item.satuan_usulan }}</span>).
+                                        Disetujui sebanyak <strong class="text-slate-900">{{ item.volume }} {{ item.satuan }}</strong> (diubah oleh Waka dari usulan awal <span class="line-through text-slate-400">{{ item.volume_usulan }} {{ item.satuan_usulan || item.satuan }}</span>).
                                     </span>
                                 </div>
 

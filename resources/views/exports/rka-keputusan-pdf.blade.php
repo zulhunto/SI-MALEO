@@ -215,13 +215,13 @@
                         </td>
                         <td style="text-align: center;">
                             <strong>{{ $item->volume }}</strong>
-                            @if($item->volume_usulan !== null && ($item->volume_usulan != $item->volume || $item->satuan_usulan != $item->satuan))
+                            @if($item->volume_usulan !== null && $item->volume_usulan != $item->volume)
                                 <br><span style="font-size: 8px; color: #64748b;">(Usulan: {{ $item->volume_usulan }})</span>
                             @endif
                         </td>
                         <td style="text-align: center;">
                             {{ $item->satuan }}
-                            @if($item->volume_usulan !== null && ($item->volume_usulan != $item->volume || $item->satuan_usulan != $item->satuan))
+                            @if(!empty($item->satuan_usulan) && $item->satuan_usulan != $item->satuan)
                                 <br><span style="font-size: 8px; color: #64748b;">({{ $item->satuan_usulan }})</span>
                             @endif
                         </td>

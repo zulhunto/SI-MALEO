@@ -164,6 +164,21 @@ async function submitFinalRka() {
     }
 }
 
+async function confirmDownloadTemplate() {
+    const result = await showConfirm({
+        title: 'Informasi Template Pengajuan RKA',
+        text: 'Template dokumen ini digunakan oleh pengaju hanya untuk memetakan program dan rincian kebutuhan yang akan diajukan agar sesuai dengan kolom inputan pada sistem SI MALEO. Template ini hanya untuk penyesuaian kerja dan tidak dapat diunggah (upload) ke dalam sistem.',
+        icon: 'info',
+        confirmText: 'Mengerti & Unduh',
+        cancelText: 'Batal',
+        confirmButtonColor: '#334155',
+    });
+
+    if (result.isConfirmed) {
+        window.location.href = route('rka.templateDoc');
+    }
+}
+
 function formatDueMonthYear(dateStr) {
     if (!dateStr) return '-';
     const cleanStr = String(dateStr).split('T')[0].split(' ')[0];
@@ -210,12 +225,11 @@ const allItems = computed(() => {
 function isAdjustedByWaka(item) {
     return item?.volume_usulan !== null
         && item?.volume_usulan !== undefined
-        && (Number(item.volume_usulan) !== Number(item.volume) || item.satuan_usulan !== item.satuan);
+        && (Number(item.volume_usulan) !== Number(item.volume) || Boolean(item.satuan_usulan && item.satuan_usulan !== item.satuan));
 }
 
 function isAnalisisRequired(item) {
-    return item?.keputusan === 'disetujui_dengan_catatan'
-        && (Boolean(item.wajib_analisis) || !isAdjustedByWaka(item));
+    return item?.keputusan === 'disetujui_dengan_catatan' && Boolean(item.wajib_analisis);
 }
 
 const itemsWithCatatan = computed(() => {
@@ -329,6 +343,12 @@ function saveAnalisis() {
                         <span v-if="periodeTerakhir" class="text-slate-400">
                             Periode terakhir: {{ periodeTerakhir.nama_periode }} (TA {{ periodeTerakhir.tahun_anggaran }}) • {{ formatDate(periodeTerakhir.tanggal_mulai) }} – {{ formatDate(periodeTerakhir.tanggal_selesai) }}
                         </span>
+                        <button type="button"
+                                @click="confirmDownloadTemplate"
+                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold transition cursor-pointer">
+                            <Download class="w-3.5 h-3.5 text-slate-500" />
+                            <span>Unduh Template RKA (.docx)</span>
+                        </button>
                         <Link href="/rka/histori" class="text-emerald-600 font-semibold hover:underline inline-flex items-center gap-1">
                             Buka Histori Pengajuan <ChevronRight class="w-3.5 h-3.5" />
                         </Link>
@@ -340,8 +360,8 @@ function saveAnalisis() {
         <!-- Halaman jika periode BUKA -->
         <div v-else>
             <!-- Page Header Clean & Minimal -->
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-                <div>
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
+                <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-3 flex-wrap">
                         <h2 class="text-xl font-extrabold text-slate-900 tracking-tight">
                             Pengajuan RKA TA {{ periodeAktif.tahun_anggaran }}
@@ -392,18 +412,26 @@ function saveAnalisis() {
                 </div>
 
                 <!-- Primary Top Actions -->
-                <div class="flex items-center gap-2 w-full sm:w-auto flex-wrap">
+                <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+                    <button type="button"
+                            @click="confirmDownloadTemplate"
+                            class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 text-xs font-bold whitespace-nowrap transition shadow-xs active:scale-95 cursor-pointer"
+                            title="Unduh template dokumen Word pemetaan program RKA">
+                        <Download class="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                        <span>Unduh Template (.docx)</span>
+                    </button>
+
                     <Link v-if="canEdit || (submission?.status === 'selesai' && canAddSusulan)" :href="route('rka.program.create')"
-                          class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 text-xs font-bold transition shadow-xs active:scale-95 cursor-pointer">
-                        <Plus class="w-4 h-4 text-slate-500" stroke-width="2.5" />
+                          class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 text-xs font-bold whitespace-nowrap transition shadow-xs active:scale-95 cursor-pointer">
+                        <Plus class="w-4 h-4 text-slate-500 shrink-0" stroke-width="2.5" />
                         <span>{{ (submission?.status === 'selesai' || hasLockedPrograms) ? 'Tambah Program Susulan' : 'Tambah Program' }}</span>
                     </Link>
 
                     <button v-if="canEdit && submission && submission.programs?.length > 0 && (!hasLockedPrograms || hasUnlockedPrograms)"
                             @click="submitFinalRka" :disabled="submittingRka"
-                            class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold transition shadow-xs active:scale-95 cursor-pointer disabled:opacity-50">
-                        <Send v-if="!submittingRka" class="w-3.5 h-3.5" stroke-width="2.5" />
-                        <span v-else class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                            class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold whitespace-nowrap transition shadow-xs active:scale-95 cursor-pointer disabled:opacity-50">
+                        <Send v-if="!submittingRka" class="w-3.5 h-3.5 shrink-0" stroke-width="2.5" />
+                        <span v-else class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin shrink-0"></span>
                         <span>{{ submission.status === 'draft' ? 'Ajukan RKA' : (hasLockedPrograms ? 'Kirim Usulan Tambahan' : 'Perbarui Pengajuan') }}</span>
                     </button>
                 </div>
@@ -459,7 +487,7 @@ function saveAnalisis() {
                 </div>
                 <div class="min-w-0 flex-1">
                     <h4 class="text-xs font-bold text-slate-900 flex items-center gap-2 flex-wrap">
-                        <span>Penyesuaian Volume / Satuan oleh Waka</span>
+                        <span>Penyesuaian Volume oleh Waka</span>
                         <span class="text-slate-300 font-normal">•</span>
                         <span class="text-amber-700 font-semibold text-[11px]">{{ adjustedCatatanItems.length }} barang disesuaikan</span>
                     </h4>
@@ -468,7 +496,7 @@ function saveAnalisis() {
                               class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/80 text-[11px] text-slate-700">
                             <span class="font-semibold text-slate-900">{{ adj.kebutuhan }}:</span>
                             <span class="font-bold text-amber-700">{{ adj.volume }} {{ adj.satuan }}</span>
-                            <span class="text-slate-400 text-[10px]">(usulan {{ adj.volume_usulan }} {{ adj.satuan_usulan }})</span>
+                            <span class="text-slate-400 text-[10px]">(usulan {{ adj.volume_usulan }} {{ adj.satuan_usulan || adj.satuan }})</span>
                         </span>
                     </div>
                 </div>
@@ -609,7 +637,7 @@ function saveAnalisis() {
                                             </td>
                                             <td class="py-3 px-3 text-center text-slate-500 align-top">
                                                 <span>{{ item.satuan }}</span>
-                                                <span v-if="isAdjustedByWaka(item)" class="block text-[10px] text-slate-400 line-through">
+                                                <span v-if="item.satuan_usulan && item.satuan_usulan !== item.satuan" class="block text-[10px] text-slate-400 line-through">
                                                     {{ item.satuan_usulan }}
                                                 </span>
                                             </td>
@@ -660,14 +688,14 @@ function saveAnalisis() {
                                                 <div class="space-y-2.5 w-full">
                                                     <!-- Khusus Item Disetujui dengan Catatan -->
                                                     <template v-if="item.keputusan === 'disetujui_dengan_catatan'">
-                                                        <!-- Info Penyesuaian Volume/Satuan oleh Waka -->
+                                                        <!-- Info Penyesuaian Volume oleh Waka -->
                                                         <div v-if="isAdjustedByWaka(item)" class="text-xs w-full bg-white border border-slate-200/80 rounded-lg px-3.5 py-2 text-slate-700 flex items-center justify-between flex-wrap gap-2">
                                                             <span class="flex items-center gap-2">
                                                                 <span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>
                                                                 <span>Disetujui sebanyak <strong class="font-semibold text-slate-900">{{ item.volume }} {{ item.satuan }}</strong> (diubah oleh Waka Sarpras).</span>
                                                             </span>
                                                             <span class="text-[11px] text-slate-400">
-                                                                Usulan awal: <span class="line-through">{{ item.volume_usulan }} {{ item.satuan_usulan }}</span>
+                                                                Usulan awal: <span class="line-through">{{ item.volume_usulan }} {{ item.satuan_usulan || item.satuan }}</span>
                                                             </span>
                                                         </div>
 
@@ -701,7 +729,7 @@ function saveAnalisis() {
                                                             <div class="text-xs text-amber-800 flex items-center gap-2">
                                                                 <span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>
                                                                 <span v-if="isAdjustedByWaka(item)">
-                                                                    Disetujui sebanyak <strong>{{ item.volume }} {{ item.satuan }}</strong> (diubah Waka dari {{ item.volume_usulan }} {{ item.satuan_usulan }}). <strong>Wajib</strong> menuliskan analisis penggunaan sebelum peninjauan diselesaikan.
+                                                                    Disetujui sebanyak <strong>{{ item.volume }} {{ item.satuan }}</strong> (diubah Waka dari {{ item.volume_usulan }} {{ item.satuan_usulan || item.satuan }}). <strong>Wajib</strong> menuliskan analisis penggunaan sebelum peninjauan diselesaikan.
                                                                 </span>
                                                                 <span v-else>Item ini disetujui dengan catatan. <strong>Wajib</strong> menuliskan analisis penggunaan sebelum peninjauan diselesaikan.</span>
                                                             </div>
@@ -713,7 +741,7 @@ function saveAnalisis() {
                                                         </div>
                                                         <div v-else-if="canEdit && !program.dikunci_pengaju" class="pt-0.5 flex items-center justify-between gap-3 flex-wrap bg-white border border-slate-200/80 rounded-lg px-3.5 py-2.5 w-full">
                                                             <span class="text-xs text-slate-500">
-                                                                Penyesuaian volume/satuan telah ditetapkan Waka. Analisis penggunaan bersifat opsional.
+                                                                {{ isAdjustedByWaka(item) ? 'Penyesuaian volume telah ditetapkan Waka. ' : '' }}Analisis penggunaan bersifat opsional.
                                                             </span>
                                                             <button @click="openAnalisisModal(item, program)" 
                                                                     class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer shrink-0">
@@ -783,7 +811,7 @@ function saveAnalisis() {
                                                     <span class="text-slate-400 text-[10px]">Vol:</span>
                                                     <strong class="font-extrabold text-slate-800">{{ item.volume }}</strong>
                                                     <span class="text-slate-500">{{ item.satuan }}</span>
-                                                    <span v-if="isAdjustedByWaka(item)" class="text-[10px] text-slate-400 line-through ml-0.5">({{ item.volume_usulan }} {{ item.satuan_usulan }})</span>
+                                                    <span v-if="isAdjustedByWaka(item)" class="text-[10px] text-slate-400 line-through ml-0.5">({{ item.volume_usulan }} {{ item.satuan_usulan || item.satuan }})</span>
                                                 </span>
 
                                                 <a v-if="item.link_referensi" 
@@ -839,12 +867,12 @@ function saveAnalisis() {
                                 <div v-if="hasItemDetails(item)" class="space-y-2.5 pt-1">
                                     <!-- Disetujui dengan Catatan -->
                                     <template v-if="item.keputusan === 'disetujui_dengan_catatan'">
-                                        <!-- Penyesuaian Volume/Satuan Waka -->
+                                        <!-- Penyesuaian Volume Waka -->
                                         <div v-if="isAdjustedByWaka(item)" class="p-3 rounded-xl bg-white border border-slate-200/80 text-xs text-slate-700 flex items-center gap-2">
                                             <span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>
                                             <span>
                                                 Disetujui <strong class="text-slate-900">{{ item.volume }} {{ item.satuan }}</strong>
-                                                <span class="text-slate-400 ml-1">(usulan <span class="line-through">{{ item.volume_usulan }} {{ item.satuan_usulan }}</span>)</span>
+                                                <span class="text-slate-400 ml-1">(usulan <span class="line-through">{{ item.volume_usulan }} {{ item.satuan_usulan || item.satuan }}</span>)</span>
                                             </span>
                                         </div>
 
@@ -881,7 +909,7 @@ function saveAnalisis() {
                                             <div class="text-xs text-amber-900 flex items-start gap-2">
                                                 <AlertCircle class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                                                 <span v-if="isAdjustedByWaka(item)" class="leading-snug">
-                                                    Disetujui sebanyak <strong>{{ item.volume }} {{ item.satuan }}</strong> (diubah Waka dari {{ item.volume_usulan }} {{ item.satuan_usulan }}). <strong>Wajib</strong> mengisi analisis penggunaan agar disetujui final.
+                                                    Disetujui sebanyak <strong>{{ item.volume }} {{ item.satuan }}</strong> (diubah Waka dari {{ item.volume_usulan }} {{ item.satuan_usulan || item.satuan }}). <strong>Wajib</strong> mengisi analisis penggunaan agar disetujui final.
                                                 </span>
                                                 <span v-else class="leading-snug">Disetujui dg catatan. <strong>Wajib</strong> mengisi analisis penggunaan agar disetujui final.</span>
                                             </div>
@@ -893,7 +921,7 @@ function saveAnalisis() {
                                         </div>
                                         <div v-else-if="canEdit && !program.dikunci_pengaju" class="p-3 rounded-xl bg-white border border-slate-200/80 space-y-2">
                                             <p class="text-[11px] text-slate-500 leading-snug">
-                                                Volume/satuan sudah ditetapkan Waka. Analisis penggunaan bersifat opsional.
+                                                {{ isAdjustedByWaka(item) ? 'Volume sudah ditetapkan Waka. ' : '' }}Analisis penggunaan bersifat opsional.
                                             </p>
                                             <button @click="openAnalisisModal(item, program)" 
                                                     class="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer">
@@ -990,7 +1018,7 @@ function saveAnalisis() {
                             <span class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Volume &amp; Satuan</span>
                             <span class="text-xs font-bold text-slate-800">{{ activeItem?.volume }} {{ activeItem?.satuan }}</span>
                             <span v-if="isAdjustedByWaka(activeItem)" class="block text-[10px] text-amber-700 font-medium">
-                                Usulan awal: {{ activeItem?.volume_usulan }} {{ activeItem?.satuan_usulan }}
+                                Usulan awal: {{ activeItem?.volume_usulan }} {{ activeItem?.satuan_usulan || activeItem?.satuan }}
                             </span>
                         </div>
                     </div>

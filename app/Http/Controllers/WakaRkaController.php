@@ -497,7 +497,6 @@ class WakaRkaController extends Controller
             'catatan'           => 'nullable|string',
             'harga_satuan'      => 'nullable|numeric|min:0',
             'volume'            => 'nullable|integer|min:1',
-            'satuan'            => 'nullable|string|max:50',
             'wajib_analisis'    => 'nullable|boolean',
         ]);
 
@@ -522,11 +521,14 @@ class WakaRkaController extends Controller
                 $title = 'Disetujui dengan Catatan (Penyesuaian & Analisis)';
                 $message = "Barang '{$item->kebutuhan}' pada kegiatan '{$item->program->nama_program}' disetujui dengan catatan sebanyak {$resolved['new_volume']} {$resolved['new_satuan']} (diubah oleh Waka dari usulan {$resolved['orig_volume']} {$resolved['orig_satuan']}). Catatan: '{$resolved['catatan_text']}'. Anda juga wajib menyertakan analisis penggunaan untuk jumlah yang disetujui tersebut.";
             } elseif ($resolved['is_modified']) {
-                $title = 'Disetujui dengan Catatan (Penyesuaian Volume/Satuan)';
+                $title = 'Disetujui dengan Catatan (Penyesuaian Volume)';
                 $message = "Barang '{$item->kebutuhan}' pada kegiatan '{$item->program->nama_program}' disetujui dengan catatan sebanyak {$resolved['new_volume']} {$resolved['new_satuan']} (diubah oleh Waka dari usulan {$resolved['orig_volume']} {$resolved['orig_satuan']}). Catatan: '{$resolved['catatan_text']}'.";
-            } else {
+            } elseif ($resolved['wajib_analisis']) {
                 $title = 'Disetujui dengan Catatan';
                 $message = "Barang '{$item->kebutuhan}' pada kegiatan '{$item->program->nama_program}' disetujui dengan catatan ({$resolved['new_volume']} {$resolved['new_satuan']}): '{$resolved['catatan_text']}'. Anda wajib menyertakan analisis penggunaan barang tersebut.";
+            } else {
+                $title = 'Disetujui dengan Catatan';
+                $message = "Barang '{$item->kebutuhan}' pada kegiatan '{$item->program->nama_program}' disetujui dengan catatan ({$resolved['new_volume']} {$resolved['new_satuan']}): '{$resolved['catatan_text']}'.";
             }
 
             NotifikasiService::kirim(
@@ -559,7 +561,6 @@ class WakaRkaController extends Controller
             'items.*.catatan'        => 'nullable|string',
             'items.*.harga_satuan'   => 'nullable|numeric|min:0',
             'items.*.volume'         => 'nullable|integer|min:1',
-            'items.*.satuan'         => 'nullable|string|max:50',
             'items.*.wajib_analisis' => 'nullable|boolean',
         ]);
 
@@ -620,11 +621,13 @@ class WakaRkaController extends Controller
             $menuLabel = $goHistori ? 'Histori Pengajuan RKA' : 'Pengajuan RKA';
 
             if ($hasModifiedQtyNotification && $hasRequiredAnalysisNotification) {
-                $notifMessage = "Terdapat item pada kegiatan '{$program->nama_program}' yang disetujui dengan catatan oleh Waka Sarpras: {$entriesStr}. Harap periksa rincian perubahan jumlah/satuan serta lengkapi analisis penggunaan yang diminta di menu {$menuLabel}.";
+                $notifMessage = "Terdapat item pada kegiatan '{$program->nama_program}' yang disetujui dengan catatan oleh Waka Sarpras: {$entriesStr}. Harap periksa rincian perubahan volume serta lengkapi analisis penggunaan yang diminta di menu {$menuLabel}.";
             } elseif ($hasModifiedQtyNotification) {
-                $notifMessage = "Terdapat item pada kegiatan '{$program->nama_program}' yang disetujui dengan catatan oleh Waka Sarpras: {$entriesStr}. Silakan periksa rincian perubahan jumlah/satuan dan catatan di menu {$menuLabel}.";
-            } else {
+                $notifMessage = "Terdapat item pada kegiatan '{$program->nama_program}' yang disetujui dengan catatan oleh Waka Sarpras: {$entriesStr}. Silakan periksa rincian perubahan volume dan catatan di menu {$menuLabel}.";
+            } elseif ($hasRequiredAnalysisNotification) {
                 $notifMessage = "Terdapat item pada kegiatan '{$program->nama_program}' ({$entriesStr}) yang disetujui dengan catatan. Anda wajib melengkapi analisis penggunaan barang tersebut.";
+            } else {
+                $notifMessage = "Terdapat item pada kegiatan '{$program->nama_program}' ({$entriesStr}) yang disetujui dengan catatan dari Waka Sarpras. Silakan periksa rincian catatan di menu {$menuLabel}.";
             }
 
             NotifikasiService::kirim(
@@ -640,7 +643,7 @@ class WakaRkaController extends Controller
     }
 
     /**
-     * Validasi kelengkapan catatan, perubahan volume/satuan, dan harga satuan sebelum simpan.
+     * Validasi kelengkapan catatan, perubahan volume, dan harga satuan sebelum simpan.
      */
     private function validateItemDecisionInput(RkaItem $item, array $itemData, bool $includeItemName = false): ?array
     {
@@ -648,16 +651,11 @@ class WakaRkaController extends Controller
         $catatan = trim((string) ($itemData['catatan'] ?? ''));
 
         $origVolume = (int) ($item->volume_usulan ?? $item->volume);
-        $origSatuan = (string) ($item->satuan_usulan ?? $item->satuan);
         $candidateVolume = isset($itemData['volume']) && $itemData['volume'] !== '' && $itemData['volume'] !== null
             ? (int) $itemData['volume']
             : (int) $item->volume;
-        $candidateSatuan = !empty(trim((string) ($itemData['satuan'] ?? '')))
-            ? trim((string) $itemData['satuan'])
-            : (string) $item->satuan;
 
-        $isModified = $keputusan === 'disetujui_dengan_catatan'
-            && ($candidateVolume !== $origVolume || $candidateSatuan !== $origSatuan);
+        $isModified = $keputusan === 'disetujui_dengan_catatan' && $candidateVolume !== $origVolume;
 
         if ($keputusan === 'belum_disetujui' && $catatan === '') {
             $msg = $includeItemName
@@ -668,8 +666,8 @@ class WakaRkaController extends Controller
 
         if ($keputusan === 'disetujui_dengan_catatan' && $catatan === '' && !$isModified) {
             $msg = $includeItemName
-                ? "Catatan atau perubahan volume/satuan wajib diisi untuk item \"{$item->kebutuhan}\" (Disetujui dengan Catatan)."
-                : 'Catatan atau perubahan volume/satuan wajib diisi jika keputusan adalah Disetujui dengan Catatan.';
+                ? "Catatan atau perubahan volume wajib diisi untuk item \"{$item->kebutuhan}\" (Disetujui dengan Catatan)."
+                : 'Catatan atau perubahan volume wajib diisi jika keputusan adalah Disetujui dengan Catatan.';
             return ['field' => 'catatan', 'message' => $msg];
         }
 
@@ -686,7 +684,7 @@ class WakaRkaController extends Controller
     }
 
     /**
-     * Hitung atribut update RkaItem termasuk pelacakan volume/satuan usulan vs keputusan Waka.
+     * Hitung atribut update RkaItem termasuk pelacakan volume usulan vs keputusan Waka.
      */
     private function prepareItemValidationUpdate(RkaItem $item, array $itemData): array
     {
@@ -695,33 +693,27 @@ class WakaRkaController extends Controller
 
         $origVolume = (int) ($item->volume_usulan ?? $item->volume);
         $origSatuan = (string) ($item->satuan_usulan ?? $item->satuan);
+        $newSatuan = $origSatuan;
+        $satuanUsulan = null;
 
         if ($keputusan === 'disetujui_dengan_catatan') {
             $newVolume = isset($itemData['volume']) && $itemData['volume'] !== '' && $itemData['volume'] !== null
                 ? (int) $itemData['volume']
                 : (int) $item->volume;
-            $newSatuan = !empty(trim((string) ($itemData['satuan'] ?? '')))
-                ? trim((string) $itemData['satuan'])
-                : (string) $item->satuan;
 
-            $isModified = ($newVolume !== $origVolume) || ($newSatuan !== $origSatuan);
+            $isModified = ($newVolume !== $origVolume);
 
             if ($catatan === '' && $isModified) {
-                $catatan = "Disetujui sebanyak {$newVolume} {$newSatuan} (diubah dari usulan {$origVolume} {$origSatuan}).";
+                $catatan = "Disetujui sebanyak {$newVolume} {$origSatuan} (diubah dari usulan {$origVolume} {$origSatuan}).";
             }
 
             $volumeUsulan = $isModified ? $origVolume : null;
-            $satuanUsulan = $isModified ? $origSatuan : null;
-            // Jika volume/satuan tidak diubah, analisis wajib diisi; jika diubah, ikuti pilihan Waka
-            $wajibAnalisis = $isModified
-                ? filter_var($itemData['wajib_analisis'] ?? false, FILTER_VALIDATE_BOOLEAN)
-                : true;
+            // Pilihan wajib analisis sepenuhnya mengikuti ceklis Waka
+            $wajibAnalisis = filter_var($itemData['wajib_analisis'] ?? false, FILTER_VALIDATE_BOOLEAN);
         } else {
             // Kembalikan ke usulan awal bila status bukan lagi Disetujui dengan Catatan
             $newVolume = $origVolume;
-            $newSatuan = $origSatuan;
             $volumeUsulan = null;
-            $satuanUsulan = null;
             $isModified = false;
             $wajibAnalisis = false;
         }
@@ -782,10 +774,7 @@ class WakaRkaController extends Controller
         // Periksa item 'Disetujui dengan Catatan' yang mewajibkan analisis penggunaan namun belum dilengkapi pengaju
         $pendingAnalysisItems = $submission->programs->flatMap->items
             ->where('keputusan', 'disetujui_dengan_catatan')
-            ->filter(function ($it) {
-                $requiresAnalysis = (bool) $it->wajib_analisis || ($it->volume_usulan === null && $it->satuan_usulan === null);
-                return $requiresAnalysis && empty(trim($it->analisis_penggunaan ?? ''));
-            });
+            ->filter(fn($it) => (bool) $it->wajib_analisis && empty(trim($it->analisis_penggunaan ?? '')));
 
         if ($pendingAnalysisItems->count() > 0) {
             $itemNames = $pendingAnalysisItems->pluck('kebutuhan')->take(3)->implode(', ');

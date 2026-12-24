@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\NotifikasiService;
+use App\Services\RkaTemplateDocService;
 use App\Models\RkaItem;
 use App\Models\RkaPeriode;
 use App\Models\RkaProgram;
@@ -88,6 +89,33 @@ class RkaSubmissionController extends Controller
             'kategoriOptions' => \App\Models\RkaProgram::getKategoriOptions($user),
             'userUnit'        => $user->getUnitName(),
         ]);
+    }
+
+    /**
+     * Unduh template Word (.docx) untuk memetakan usulan program & barang sesuai inputan sistem.
+     * Template ini hanya dokumen bantu penyesuaian dan tidak untuk diunggah ke dalam sistem.
+     */
+    public function downloadTemplateDoc(RkaTemplateDocService $templateService)
+    {
+        $user = auth()->user();
+        $periode = RkaPeriode::bukaAktif()
+            ->latest('tahun_anggaran')
+            ->latest('id')
+            ->first()
+            ?? RkaPeriode::latest('tahun_anggaran')->latest('id')->first();
+
+        $tempPath = $templateService->generateTempFile($user, $periode);
+        $tahun = $periode?->tahun_anggaran ?? date('Y');
+        $unitSlug = str_replace([' ', '/', '\\'], '-', $user->getUnitName());
+        $filename = "Template-Pemetaan-RKA-TA-{$tahun}-{$unitSlug}.docx";
+
+        return response()
+            ->download(
+                $tempPath,
+                $filename,
+                ['Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']
+            )
+            ->deleteFileAfterSend(true);
     }
 
     /**

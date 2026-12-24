@@ -786,7 +786,7 @@ const saveAll = () => {
                                         </p>
                                         <p class="text-[11px] text-slate-500 mt-1">
                                             Target: <strong class="text-slate-700 font-semibold">{{ item.volume }} {{ item.satuan }}</strong>
-                                            <span v-if="item.volume_usulan !== null && (item.volume_usulan != item.volume || item.satuan_usulan !== item.satuan)" class="text-amber-700"> (Usulan: {{ item.volume_usulan }} {{ item.satuan_usulan }})</span>
+                                            <span v-if="item.volume_usulan !== null && (item.volume_usulan != item.volume || (item.satuan_usulan && item.satuan_usulan !== item.satuan))" class="text-amber-700"> (Usulan: {{ item.volume_usulan }} {{ item.satuan_usulan || item.satuan }})</span>
                                             • Satuan: <strong class="text-slate-700 font-semibold">{{ formatRupiah(item.harga_satuan) }}</strong>
                                         </p>
                                         <div v-if="item.catatan" class="mt-1.5 p-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-700 leading-relaxed">

@@ -75,8 +75,9 @@ class RkaSubmissionExport implements FromCollection, WithHeadings, WithMapping, 
         };
 
         $catatanText = $item->catatan ?: ($item->catatan_penolakan ?? '-');
-        if ($item->volume_usulan !== null && ($item->volume_usulan != $item->volume || $item->satuan_usulan != $item->satuan)) {
-            $suffix = "[Disetujui Waka: {$item->volume} {$item->satuan} dari usulan {$item->volume_usulan} {$item->satuan_usulan}]";
+        $origSatuan = $item->satuan_usulan ?: $item->satuan;
+        if ($item->volume_usulan !== null && ($item->volume_usulan != $item->volume || $origSatuan != $item->satuan)) {
+            $suffix = "[Disetujui Waka: {$item->volume} {$item->satuan} dari usulan {$item->volume_usulan} {$origSatuan}]";
             $catatanText = $catatanText === '-' ? $suffix : "{$catatanText} {$suffix}";
         }
 

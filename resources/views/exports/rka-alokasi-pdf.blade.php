@@ -217,13 +217,13 @@
                         <td class="text-center font-mono">{{ $item->kode_rekening ?: '-' }}</td>
                         <td class="text-center font-mono">
                             {{ $item->volume }}
-                            @if($item->volume_usulan !== null && ($item->volume_usulan != $item->volume || $item->satuan_usulan != $item->satuan))
+                            @if($item->volume_usulan !== null && $item->volume_usulan != $item->volume)
                                 <br><span style="font-size: 7.5px; color: #64748b;">(Usulan: {{ $item->volume_usulan }})</span>
                             @endif
                         </td>
                         <td class="text-center">
                             {{ $item->satuan }}
-                            @if($item->volume_usulan !== null && ($item->volume_usulan != $item->volume || $item->satuan_usulan != $item->satuan))
+                            @if(!empty($item->satuan_usulan) && $item->satuan_usulan != $item->satuan)
                                 <br><span style="font-size: 7.5px; color: #64748b;">({{ $item->satuan_usulan }})</span>
                             @endif
                         </td>
