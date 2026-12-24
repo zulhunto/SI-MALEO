@@ -53,6 +53,7 @@ class RkaProgram extends Model
         'nama_program',
         'urutan',
         'estimasi_waktu',
+        'dikunci_pengaju',
     ];
 
     protected $appends = [
@@ -62,9 +63,15 @@ class RkaProgram extends Model
     protected function casts(): array
     {
         return [
-            'urutan'         => 'integer',
-            'estimasi_waktu' => 'array',
+            'urutan'          => 'integer',
+            'estimasi_waktu'  => 'array',
+            'dikunci_pengaju' => 'boolean',
         ];
+    }
+
+    public function isTerkunciPengaju(): bool
+    {
+        return (bool) $this->dikunci_pengaju;
     }
 
     /**

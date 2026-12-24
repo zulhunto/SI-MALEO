@@ -79,7 +79,10 @@ class WakaRkaController extends Controller
             ->get()
             ->map(function ($s) {
                 $totalItems = $s->programs->sum(fn($p) => $p->items->count());
-                $totalDisetujui = $s->programs->sum(fn($p) => $p->items->where('keputusan', 'disetujui')->count());
+                $totalDisetujui = $s->programs->sum(fn($p) => $p->items->whereIn('keputusan', ['disetujui', 'disetujui_dengan_catatan'])->count());
+                $unreviewedCount = $s->programs->sum(fn($p) => $p->items->whereNull('keputusan')->count());
+                $hasSusulan = $s->programs->contains(fn($p) => !$p->dikunci_pengaju)
+                    && $s->programs->contains(fn($p) => (bool) $p->dikunci_pengaju);
                 $totalAnggaran = $s->totalAnggaranDisetujui();
 
                 return [
@@ -93,6 +96,8 @@ class WakaRkaController extends Controller
                     'total_program'       => $s->programs->count(),
                     'total_item'          => $totalItems,
                     'total_disetujui'     => $totalDisetujui,
+                    'unreviewed_count'    => $unreviewedCount,
+                    'has_susulan'         => $hasSusulan,
                     'total_anggaran'      => $totalAnggaran,
                     'catatan_waka'        => $s->catatan_waka,
                     'periode_status'      => $s->periode?->status ?? 'tutup',
@@ -493,6 +498,7 @@ class WakaRkaController extends Controller
             'harga_satuan'      => 'nullable|numeric|min:0',
             'volume'            => 'nullable|integer|min:1',
             'satuan'            => 'nullable|string|max:50',
+            'wajib_analisis'    => 'nullable|boolean',
         ]);
 
         if ($error = $this->validateItemDecisionInput($item, $validated)) {
@@ -509,7 +515,13 @@ class WakaRkaController extends Controller
                 $submission->update(['status' => 'diperiksa']);
             }
 
-            if ($resolved['is_modified']) {
+            $goHistori = $submission->status === 'selesai' || !$submission->periode?->isAktif();
+            $notifLink = $goHistori ? '/rka/histori' : '/rka/pengajuan';
+
+            if ($resolved['is_modified'] && $resolved['wajib_analisis']) {
+                $title = 'Disetujui dengan Catatan (Penyesuaian & Analisis)';
+                $message = "Barang '{$item->kebutuhan}' pada kegiatan '{$item->program->nama_program}' disetujui dengan catatan sebanyak {$resolved['new_volume']} {$resolved['new_satuan']} (diubah oleh Waka dari usulan {$resolved['orig_volume']} {$resolved['orig_satuan']}). Catatan: '{$resolved['catatan_text']}'. Anda juga wajib menyertakan analisis penggunaan untuk jumlah yang disetujui tersebut.";
+            } elseif ($resolved['is_modified']) {
                 $title = 'Disetujui dengan Catatan (Penyesuaian Volume/Satuan)';
                 $message = "Barang '{$item->kebutuhan}' pada kegiatan '{$item->program->nama_program}' disetujui dengan catatan sebanyak {$resolved['new_volume']} {$resolved['new_satuan']} (diubah oleh Waka dari usulan {$resolved['orig_volume']} {$resolved['orig_satuan']}). Catatan: '{$resolved['catatan_text']}'.";
             } else {
@@ -521,7 +533,7 @@ class WakaRkaController extends Controller
                 $submission->user_id,
                 $title,
                 $message,
-                '/rka/pengajuan',
+                $notifLink,
                 'warning'
             );
         }
@@ -541,19 +553,21 @@ class WakaRkaController extends Controller
         }
 
         $validated = $request->validate([
-            'items'                => 'required|array',
-            'items.*.id'           => 'required|exists:rka_item,id',
-            'items.*.keputusan'    => 'nullable|in:disetujui,disetujui_dengan_catatan,belum_disetujui',
-            'items.*.catatan'      => 'nullable|string',
-            'items.*.harga_satuan' => 'nullable|numeric|min:0',
-            'items.*.volume'       => 'nullable|integer|min:1',
-            'items.*.satuan'       => 'nullable|string|max:50',
+            'items'                  => 'required|array',
+            'items.*.id'             => 'required|exists:rka_item,id',
+            'items.*.keputusan'      => 'nullable|in:disetujui,disetujui_dengan_catatan,belum_disetujui',
+            'items.*.catatan'        => 'nullable|string',
+            'items.*.harga_satuan'   => 'nullable|numeric|min:0',
+            'items.*.volume'         => 'nullable|integer|min:1',
+            'items.*.satuan'         => 'nullable|string|max:50',
+            'items.*.wajib_analisis' => 'nullable|boolean',
         ]);
 
         $itemsMap = collect($validated['items'])->keyBy('id');
         $updatedCount = 0;
         $hasCatatanNotification = false;
         $hasModifiedQtyNotification = false;
+        $hasRequiredAnalysisNotification = false;
         $catatanItemsEntries = [];
 
         foreach ($program->items as $item) {
@@ -578,6 +592,9 @@ class WakaRkaController extends Controller
 
             if ($keputusan === 'disetujui_dengan_catatan') {
                 $hasCatatanNotification = true;
+                if ($resolved['wajib_analisis']) {
+                    $hasRequiredAnalysisNotification = true;
+                }
                 if ($resolved['is_modified']) {
                     $hasModifiedQtyNotification = true;
                     $catatanItemsEntries[] = "{$item->kebutuhan} (disetujui {$resolved['new_volume']} {$resolved['new_satuan']}, diubah Waka dari {$resolved['orig_volume']} {$resolved['orig_satuan']})";
@@ -598,15 +615,23 @@ class WakaRkaController extends Controller
                 $entriesStr .= ' dan ' . (count($catatanItemsEntries) - 3) . ' item lainnya';
             }
 
-            $notifMessage = $hasModifiedQtyNotification
-                ? "Terdapat item pada kegiatan '{$program->nama_program}' yang disetujui dengan catatan oleh Waka Sarpras: {$entriesStr}. Silakan periksa rincian perubahan jumlah/satuan dan catatan di menu Pengajuan RKA."
-                : "Terdapat item pada kegiatan '{$program->nama_program}' ({$entriesStr}) yang disetujui dengan catatan. Anda wajib melengkapi analisis penggunaan barang tersebut.";
+            $goHistori = $submission->status === 'selesai' || !$submission->periode?->isAktif();
+            $notifLink = $goHistori ? '/rka/histori' : '/rka/pengajuan';
+            $menuLabel = $goHistori ? 'Histori Pengajuan RKA' : 'Pengajuan RKA';
+
+            if ($hasModifiedQtyNotification && $hasRequiredAnalysisNotification) {
+                $notifMessage = "Terdapat item pada kegiatan '{$program->nama_program}' yang disetujui dengan catatan oleh Waka Sarpras: {$entriesStr}. Harap periksa rincian perubahan jumlah/satuan serta lengkapi analisis penggunaan yang diminta di menu {$menuLabel}.";
+            } elseif ($hasModifiedQtyNotification) {
+                $notifMessage = "Terdapat item pada kegiatan '{$program->nama_program}' yang disetujui dengan catatan oleh Waka Sarpras: {$entriesStr}. Silakan periksa rincian perubahan jumlah/satuan dan catatan di menu {$menuLabel}.";
+            } else {
+                $notifMessage = "Terdapat item pada kegiatan '{$program->nama_program}' ({$entriesStr}) yang disetujui dengan catatan. Anda wajib melengkapi analisis penggunaan barang tersebut.";
+            }
 
             NotifikasiService::kirim(
                 $submission->user_id,
                 'Item RKA Disetujui dengan Catatan',
                 $notifMessage,
-                '/rka/pengajuan',
+                $notifLink,
                 'warning'
             );
         }
@@ -687,6 +712,10 @@ class WakaRkaController extends Controller
 
             $volumeUsulan = $isModified ? $origVolume : null;
             $satuanUsulan = $isModified ? $origSatuan : null;
+            // Jika volume/satuan tidak diubah, analisis wajib diisi; jika diubah, ikuti pilihan Waka
+            $wajibAnalisis = $isModified
+                ? filter_var($itemData['wajib_analisis'] ?? false, FILTER_VALIDATE_BOOLEAN)
+                : true;
         } else {
             // Kembalikan ke usulan awal bila status bukan lagi Disetujui dengan Catatan
             $newVolume = $origVolume;
@@ -694,6 +723,7 @@ class WakaRkaController extends Controller
             $volumeUsulan = null;
             $satuanUsulan = null;
             $isModified = false;
+            $wajibAnalisis = false;
         }
 
         $statusTindakLanjut = match ($keputusan) {
@@ -718,11 +748,13 @@ class WakaRkaController extends Controller
                 'satuan'               => $newSatuan,
                 'volume_usulan'        => $volumeUsulan,
                 'satuan_usulan'        => $satuanUsulan,
+                'wajib_analisis'       => $wajibAnalisis,
                 'harga_satuan'         => $hargaSatuan,
                 'total_harga'          => $totalHarga,
             ],
-            'is_modified'  => $isModified,
-            'orig_volume'  => $origVolume,
+            'is_modified'    => $isModified,
+            'wajib_analisis' => $wajibAnalisis,
+            'orig_volume'    => $origVolume,
             'orig_satuan'  => $origSatuan,
             'new_volume'   => $newVolume,
             'new_satuan'   => $newSatuan,
@@ -747,10 +779,13 @@ class WakaRkaController extends Controller
             return back()->with('error', "Masih ada {$unreviewedCount} item yang belum diberikan keputusan (Disetujui/Disetujui dengan Catatan/Belum Disetujui).");
         }
 
-        // Periksa item 'Disetujui dengan Catatan' yang bukan penyesuaian volume/satuan namun belum dilengkapi analisis penggunaan oleh pengaju
+        // Periksa item 'Disetujui dengan Catatan' yang mewajibkan analisis penggunaan namun belum dilengkapi pengaju
         $pendingAnalysisItems = $submission->programs->flatMap->items
             ->where('keputusan', 'disetujui_dengan_catatan')
-            ->filter(fn($it) => $it->volume_usulan === null && $it->satuan_usulan === null && empty(trim($it->analisis_penggunaan ?? '')));
+            ->filter(function ($it) {
+                $requiresAnalysis = (bool) $it->wajib_analisis || ($it->volume_usulan === null && $it->satuan_usulan === null);
+                return $requiresAnalysis && empty(trim($it->analisis_penggunaan ?? ''));
+            });
 
         if ($pendingAnalysisItems->count() > 0) {
             $itemNames = $pendingAnalysisItems->pluck('kebutuhan')->take(3)->implode(', ');
@@ -767,6 +802,9 @@ class WakaRkaController extends Controller
             'catatan_waka'    => $validated['catatan_waka'] ?? $submission->catatan_waka,
             'tanggal_selesai' => now(),
         ]);
+
+        // Kunci seluruh program agar usulan yang sudah selesai ditinjau tidak berubah lagi oleh pengaju
+        $submission->programs()->update(['dikunci_pengaju' => true]);
 
         // Kirim notifikasi ke pengaju bahwa peninjauan selesai dan PDF keputusan siap diunduh
         if ($submission->user_id) {

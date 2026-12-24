@@ -389,11 +389,16 @@ const statusConfig = {
                                                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                                                         Disetujui
                                                     </span>
-                                                    <span v-else-if="it.keputusan === 'disetujui_dengan_catatan'" 
-                                                          class="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400">
-                                                        <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
-                                                        Disetujui dg Catatan
-                                                    </span>
+                                                    <div v-else-if="it.keputusan === 'disetujui_dengan_catatan'" class="inline-flex flex-col items-center">
+                                                        <span class="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400">
+                                                            <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
+                                                            Disetujui dg Catatan
+                                                        </span>
+                                                        <span v-if="it.volume_usulan !== null && (it.volume_usulan != it.volume || it.satuan_usulan !== it.satuan)"
+                                                              class="text-[10px] font-medium text-amber-700 dark:text-amber-400 mt-0.5">
+                                                            {{ it.volume }} {{ it.satuan }} (diubah Waka)
+                                                        </span>
+                                                    </div>
                                                     <span v-else-if="it.keputusan === 'belum_disetujui' || it.keputusan === 'ditolak'" 
                                                           class="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 dark:text-rose-400">
                                                         <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
@@ -673,11 +678,16 @@ const statusConfig = {
                                                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                                                         Disetujui
                                                     </span>
-                                                    <span v-else-if="it.keputusan === 'disetujui_dengan_catatan'" 
-                                                          class="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400">
-                                                        <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
-                                                        Disetujui dg Catatan
-                                                    </span>
+                                                    <div v-else-if="it.keputusan === 'disetujui_dengan_catatan'" class="inline-flex flex-col items-center">
+                                                        <span class="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400">
+                                                            <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
+                                                            Disetujui dg Catatan
+                                                        </span>
+                                                        <span v-if="it.volume_usulan !== null && (it.volume_usulan != it.volume || it.satuan_usulan !== it.satuan)"
+                                                              class="text-[10px] font-medium text-amber-700 dark:text-amber-400 mt-0.5">
+                                                            {{ it.volume }} {{ it.satuan }} (diubah Waka)
+                                                        </span>
+                                                    </div>
                                                     <span v-else-if="it.keputusan === 'belum_disetujui' || it.keputusan === 'ditolak'" 
                                                           class="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 dark:text-rose-400">
                                                         <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>

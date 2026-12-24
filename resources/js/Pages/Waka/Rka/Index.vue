@@ -582,6 +582,9 @@ function formatDate(dateStr) {
                                     <span class="w-1.5 h-1.5 rounded-full" :class="statusBadgeConfig[s.status]?.dot"></span>
                                     {{ statusBadgeConfig[s.status]?.label }}
                                 </span>
+                                <span v-if="s.unreviewed_count > 0 && s.has_susulan" class="block text-[10px] font-medium text-blue-600 mt-1">
+                                    {{ s.unreviewed_count }} item susulan baru
+                                </span>
                             </td>
                             <td class="py-3.5 px-5 text-right whitespace-nowrap">
                                 <p class="font-bold text-emerald-600">{{ formatRupiah(s.total_anggaran) }}</p>

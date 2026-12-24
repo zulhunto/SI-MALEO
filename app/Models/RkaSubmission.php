@@ -78,12 +78,23 @@ class RkaSubmission extends Model
     }
 
     /**
-     * Cek apakah pengajuan masih bisa direvisi/diedit oleh pengaju.
-     * Hanya terkunci jika status sudah 'selesai'.
+     * Cek apakah pengajuan masih dalam siklus revisi aktif (status belum 'selesai').
      */
     public function bisaDirevisi(): bool
     {
         return $this->status !== 'selesai';
+    }
+
+    /**
+     * Cek apakah pengaju masih diperbolehkan menambah program susulan
+     * meskipun peninjauan Waka sebelumnya telah selesai, selama periode masih
+     * aktif/buka dan Kertas Kerja unit belum difinalisasi Operator ARKAS.
+     */
+    public function bisaTambahProgramSusulan(): bool
+    {
+        return $this->periode
+            && $this->periode->isAktif()
+            && !$this->isFinalizedByOperator();
     }
 
     /**

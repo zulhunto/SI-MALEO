@@ -66,6 +66,10 @@ class RkaSubmissionController extends Controller
             }
         }
 
+        if ($submission) {
+            $submission->is_finalized_operator = $submission->isFinalizedByOperator();
+        }
+
         // Periode terakhir untuk informasi jika saat ini tutup / waktu berakhir
         $periodeTerakhir = RkaPeriode::with('diperpanjangOleh:id,name')
             ->whereIn('status', ['buka', 'tutup'])
@@ -122,9 +126,15 @@ class RkaSubmissionController extends Controller
             $submission->load(['programs.items', 'periode', 'programKeahlian']);
         }
 
-        if (!$submission->bisaDirevisi()) {
+        if ($submission->isFinalizedByOperator()) {
+            return redirect()->route('rka.pengajuan')->with('error', 'Alokasi RKA unit Anda sudah difinalisasi oleh Operator ARKAS sehingga tidak dapat menambah program susulan.');
+        }
+
+        if (!$submission->bisaDirevisi() && !$submission->bisaTambahProgramSusulan()) {
             return redirect()->route('rka.pengajuan')->with('error', 'Pengajuan RKA ini sudah selesai ditinjau dan telah dikunci.');
         }
+
+        $submission->is_finalized_operator = $submission->isFinalizedByOperator();
 
         return Inertia::render('Rka/ProgramForm', [
             'submission'      => $submission,
@@ -150,6 +160,14 @@ class RkaSubmissionController extends Controller
             abort(403, 'Anda tidak memiliki hak akses pada program kegiatan ini.');
         }
 
+        if ($submission->isFinalizedByOperator()) {
+            return redirect()->route('rka.pengajuan')->with('error', 'Alokasi RKA unit Anda sudah difinalisasi oleh Operator ARKAS sehingga tidak dapat diubah.');
+        }
+
+        if ($program->isTerkunciPengaju()) {
+            return redirect()->route('rka.pengajuan')->with('error', 'Program kegiatan ini sudah selesai ditinjau oleh Waka Sarpras dan telah dikunci.');
+        }
+
         if (!$submission->bisaDirevisi()) {
             return redirect()->route('rka.pengajuan')->with('error', 'Pengajuan RKA ini sudah selesai ditinjau dan telah dikunci.');
         }
@@ -157,6 +175,8 @@ class RkaSubmissionController extends Controller
         if (!$submission->periode || !$submission->periode->isAktif()) {
             return redirect()->route('rka.pengajuan')->with('error', $this->getClosedPeriodeMessage($submission->periode));
         }
+
+        $submission->is_finalized_operator = $submission->isFinalizedByOperator();
 
         return Inertia::render('Rka/ProgramForm', [
             'submission'      => $submission,
@@ -202,9 +222,8 @@ class RkaSubmissionController extends Controller
             abort(403, 'Anda tidak memiliki hak akses pada pengajuan RKA ini.');
         }
 
-        // Guard: Pengajuan hanya boleh diedit jika status belum 'selesai'
-        if (!$submission->bisaDirevisi()) {
-            abort(403, 'Pengajuan RKA ini sudah selesai ditinjau dan telah dikunci.');
+        if ($submission->isFinalizedByOperator()) {
+            abort(403, 'Alokasi RKA unit Anda sudah difinalisasi oleh Operator ARKAS sehingga tidak dapat menambah atau mengubah program.');
         }
 
         // Guard: Periode harus aktif (status buka DAN dalam rentang tanggal)
@@ -212,7 +231,16 @@ class RkaSubmissionController extends Controller
             abort(403, $this->getClosedPeriodeMessage($submission->periode));
         }
 
-        DB::transaction(function () use ($validated, $submission) {
+        $isNewProgram = empty($validated['program_id']);
+
+        // Guard: Pengajuan berstatus 'selesai' hanya boleh menambah program baru (susulan), bukan mengedit program lama
+        if (!$submission->bisaDirevisi() && !$isNewProgram) {
+            abort(403, 'Pengajuan RKA ini sudah selesai ditinjau dan telah dikunci.');
+        }
+
+        $wasCompleted = $submission->status === 'selesai';
+
+        DB::transaction(function () use ($validated, $submission, $wasCompleted) {
             $isLainnya = $validated['kategori_program'] === 'lainnya';
             $kategoriLainnya = $isLainnya ? ($validated['kategori_lainnya'] ?? null) : null;
             $rawEw = $validated['estimasi_waktu'] ?? null;
@@ -246,6 +274,11 @@ class RkaSubmissionController extends Controller
             if (!empty($validated['program_id'])) {
                 $program = RkaProgram::with('items')->where('rka_submission_id', $submission->id)
                     ->findOrFail($validated['program_id']);
+
+                if ($program->isTerkunciPengaju()) {
+                    abort(403, 'Program kegiatan ini sudah selesai ditinjau Waka Sarpras dan tidak dapat diubah lagi.');
+                }
+
                 $program->update([
                     'nama_program'     => $validated['nama_program'],
                     'kategori_program' => $validated['kategori_program'],
@@ -318,10 +351,19 @@ class RkaSubmissionController extends Controller
                         'keterangan'          => $itemData['keterangan'] ?? null,
                     ]);
                 }
+
+                // Bila sebelumnya peninjauan sudah selesai, kembalikan ke 'diperiksa' untuk meninjau program susulan
+                if ($wasCompleted) {
+                    $submission->update(['status' => 'diperiksa']);
+                }
             }
         });
 
-        return redirect()->route('rka.pengajuan')->with('success', 'Program kegiatan dan rincian item berhasil disimpan!');
+        $successMsg = $wasCompleted
+            ? 'Program susulan berhasil ditambahkan! Klik "Kirim Usulan Tambahan" untuk mengirimkannya ke Waka Sarpras.'
+            : 'Program kegiatan dan rincian item berhasil disimpan!';
+
+        return redirect()->route('rka.pengajuan')->with('success', $successMsg);
     }
 
     /**
@@ -335,6 +377,10 @@ class RkaSubmissionController extends Controller
 
         if (!$submission || $submission->user_id !== $user->id) {
             abort(403, 'Anda tidak memiliki hak akses untuk mengubah item ini.');
+        }
+
+        if ($item->program?->isTerkunciPengaju()) {
+            return back()->with('error', 'Program kegiatan ini sudah selesai ditinjau dan telah dikunci.');
         }
 
         if (!$submission->bisaDirevisi()) {
@@ -380,6 +426,14 @@ class RkaSubmissionController extends Controller
             abort(403, 'Anda tidak memiliki hak akses untuk menghapus program ini.');
         }
 
+        if ($submission->isFinalizedByOperator()) {
+            abort(403, 'Alokasi RKA unit Anda sudah difinalisasi oleh Operator ARKAS.');
+        }
+
+        if ($program->isTerkunciPengaju()) {
+            abort(403, 'Program kegiatan ini sudah selesai ditinjau oleh Waka Sarpras dan tidak dapat dihapus.');
+        }
+
         // Guard: Pengajuan hanya boleh dihapus programnya jika belum 'selesai'
         if (!$submission->bisaDirevisi()) {
             abort(403, 'Pengajuan RKA ini sudah selesai ditinjau dan telah dikunci.');
@@ -390,6 +444,13 @@ class RkaSubmissionController extends Controller
         }
 
         $program->delete();
+
+        // Jika program susulan dibatalkan seluruhnya dan seluruh program tersisa terkunci + sudah dinilai, kembalikan ke 'selesai'
+        $hasUnlockedProgram = $submission->programs()->where('dikunci_pengaju', false)->exists();
+        $hasUnreviewedItem = $submission->programs()->whereHas('items', fn($q) => $q->whereNull('keputusan'))->exists();
+        if (!is_null($submission->tanggal_selesai) && !$hasUnlockedProgram && !$hasUnreviewedItem) {
+            $submission->update(['status' => 'selesai']);
+        }
 
         return back()->with('success', 'Program kegiatan berhasil dihapus.');
     }
@@ -423,6 +484,12 @@ class RkaSubmissionController extends Controller
             return back()->with('error', 'Program kegiatan Anda belum memiliki rincian item.');
         }
 
+        if ($submission->isFinalizedByOperator()) {
+            abort(403, 'Alokasi RKA unit Anda sudah difinalisasi oleh Operator ARKAS.');
+        }
+
+        $hasSusulanPrograms = $submission->programs()->where('dikunci_pengaju', true)->exists();
+
         $submission->update([
             'status'            => 'diajukan',
             'tanggal_pengajuan' => now(),
@@ -435,15 +502,24 @@ class RkaSubmissionController extends Controller
             ? (auth()->user()->programKeahlian?->nama_program_keahlian ?? 'Program Keahlian')
             : (auth()->user()->mapel ? 'Mapel ' . auth()->user()->mapel : 'Koordinator Mapel');
 
+        $notifTitle = $hasSusulanPrograms ? 'Pengajuan Program Tambahan RKA' : 'Pengajuan RKA Baru';
+        $notifBody = $hasSusulanPrograms
+            ? "Pengaju {$senderName} ({$unitName}) menambahkan program susulan pada RKA TA {$submission->tahun_anggaran}. Harap tinjau program tambahan tersebut."
+            : "Pengajuan RKA TA {$submission->tahun_anggaran} telah diajukan oleh {$senderName} ({$unitName}).";
+
         NotifikasiService::kirimMassal(
             $wakaUserIds,
-            'Pengajuan RKA Baru',
-            "Pengajuan RKA TA {$submission->tahun_anggaran} telah diajukan oleh {$senderName} ({$unitName}).",
+            $notifTitle,
+            $notifBody,
             "/waka/rka/{$submission->id}/review",
             'info'
         );
 
-        return back()->with('success', 'Pengajuan RKA berhasil dikirim ke Waka Sarpras! Anda tetap dapat melakukan revisi selama peninjauan belum selesai.');
+        $flashMsg = $hasSusulanPrograms
+            ? 'Usulan program tambahan berhasil dikirim ke Waka Sarpras!'
+            : 'Pengajuan RKA berhasil dikirim ke Waka Sarpras! Anda tetap dapat melakukan revisi selama peninjauan belum selesai.';
+
+        return back()->with('success', $flashMsg);
     }
 
     /**

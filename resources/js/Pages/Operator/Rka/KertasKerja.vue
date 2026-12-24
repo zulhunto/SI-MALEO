@@ -473,24 +473,6 @@ const saveAll = () => {
         },
     });
 };
-
-const copyAllFromWaka = () => {
-    let copiedCount = 0;
-    (props.submission.programs || []).forEach((program) => {
-        (program.items || []).forEach((item) => {
-            if (getJumlah(item.id) === 0 && parseFloat(item.total_harga) > 0) {
-                applyWakaNominal(item.id, item.total_harga);
-                copiedCount++;
-            }
-        });
-    });
-
-    if (copiedCount > 0) {
-        addToast(`Berhasil menyalin nominal persetujuan Waka pada ${copiedCount} item. Klik Simpan untuk menyimpan perubahan.`, 'success');
-    } else {
-        addToast('Seluruh item sudah memiliki nilai alokasi.', 'info');
-    }
-};
 </script>
 
 <template>
@@ -586,18 +568,6 @@ const copyAllFromWaka = () => {
                         <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                         Draf Internal Operator
                     </span>
-
-                    <!-- Quick Action: Salin Nominal dari Waka -->
-                    <button
-                        v-if="!submission.is_finalized"
-                        type="button"
-                        @click="copyAllFromWaka"
-                        class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold transition-colors cursor-pointer shadow-2xs"
-                        title="Salin nominal estimasi Waka untuk seluruh item yang masih bernilai 0"
-                    >
-                        <Sparkles class="w-3.5 h-3.5 text-amber-600" />
-                        <span>Salin Semua dari Waka</span>
-                    </button>
                 </div>
 
                 <span v-if="submission.is_finalized && submission.finalisasi_operator_at" class="text-xs text-slate-400 font-medium">
@@ -788,7 +758,7 @@ const copyAllFromWaka = () => {
                                 <tr class="bg-white border-b border-slate-200/80 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                                     <th class="py-2.5 px-2 text-center w-[4%]">NO</th>
                                     <th class="py-2.5 px-2 w-[24%]">RINCIAN KEBUTUHAN</th>
-                                    <th class="py-2.5 px-2 text-right w-[11%]">PAGU WAKA</th>
+                                    <th class="py-2.5 px-2 text-right w-[11%]">DISETUJUI WAKA</th>
                                     <th class="py-2.5 px-2 w-[13%]">POS BELANJA</th>
                                     <th class="py-2.5 px-2 w-[15%]">ALOKASI ARKAS</th>
                                     <th class="py-2.5 px-2 w-[17%]">KODE REKENING &amp; LOKASI</th>
@@ -825,7 +795,7 @@ const copyAllFromWaka = () => {
                                         </div>
                                     </td>
 
-                                    <!-- Pagu Disetujui Waka -->
+                                    <!-- Disetujui Waka -->
                                     <td class="py-2.5 px-2 align-top text-right whitespace-nowrap">
                                         <div class="h-[36px] flex items-center justify-end font-bold text-slate-800 font-mono">
                                             {{ formatRupiah(item.total_harga) }}
