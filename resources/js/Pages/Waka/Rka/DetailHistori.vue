@@ -241,7 +241,7 @@ function toggleAllPrograms() {
                         <span class="bg-slate-200/60 px-2 py-0.5 rounded-md font-medium">{{ prog.items?.length || 0 }} Item</span>
                         <span class="text-slate-300">•</span>
                         <span class="font-bold text-slate-800">
-                            Subtotal: {{ formatRupiah(prog.items?.filter(i => i.keputusan === 'disetujui').reduce((sum, i) => sum + ((parseFloat(i.harga_satuan) || 0) * (i.volume || 1)), 0)) }}
+                            Subtotal: {{ formatRupiah(prog.items?.filter(i => i.keputusan === 'disetujui' || i.keputusan === 'disetujui_dengan_catatan').reduce((sum, i) => sum + ((parseFloat(i.harga_satuan) || 0) * (i.volume || 1)), 0)) }}
                         </span>
                         <button type="button"
                                 @click.stop="toggleProgram(prog.id)"
@@ -292,6 +292,10 @@ function toggleAllPrograms() {
                                 <td class="py-3 px-4 text-center whitespace-nowrap">
                                     <span class="font-bold text-slate-800">{{ item.volume }}</span>
                                     <span class="text-slate-400 ml-1">{{ item.satuan }}</span>
+                                    <span v-if="item.volume_usulan !== null && (item.volume_usulan != item.volume || item.satuan_usulan !== item.satuan)"
+                                          class="block text-[10px] text-amber-700 mt-0.5">
+                                        Usulan: {{ item.volume_usulan }} {{ item.satuan_usulan }}
+                                    </span>
                                 </td>
                                 <td class="py-3 px-4 text-center whitespace-nowrap">
                                     <span v-if="item.keputusan === 'disetujui'" 

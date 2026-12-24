@@ -74,6 +74,12 @@ class RkaSubmissionExport implements FromCollection, WithHeadings, WithMapping, 
             default => 'Belum Ditentukan',
         };
 
+        $catatanText = $item->catatan ?: ($item->catatan_penolakan ?? '-');
+        if ($item->volume_usulan !== null && ($item->volume_usulan != $item->volume || $item->satuan_usulan != $item->satuan)) {
+            $suffix = "[Disetujui Waka: {$item->volume} {$item->satuan} dari usulan {$item->volume_usulan} {$item->satuan_usulan}]";
+            $catatanText = $catatanText === '-' ? $suffix : "{$catatanText} {$suffix}";
+        }
+
         return [
             $this->rowNumber,
             $item->program_nama,
@@ -87,7 +93,7 @@ class RkaSubmissionExport implements FromCollection, WithHeadings, WithMapping, 
             $item->link_referensi ?? '-',
             $item->keterangan ?? '-',
             $keputusanLabel,
-            $item->catatan ?: ($item->catatan_penolakan ?? '-'),
+            $catatanText,
             $item->harga_satuan ? (float) $item->harga_satuan : 0,
             $item->total_harga ? (float) $item->total_harga : 0,
         ];

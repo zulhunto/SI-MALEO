@@ -1,7 +1,7 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { ref, computed, reactive } from 'vue';
+import { ref, computed, reactive, watch } from 'vue';
 import { useToast } from '@/Composables/useToast';
 import { showConfirm } from '@/Utils/alert';
 import { 
@@ -94,19 +94,101 @@ function getWaktuText(ew) {
     return '';
 }
 
+const satuanOptions = [
+    'Unit',
+    'Buah',
+    'Set',
+    'Paket',
+    'Pcs',
+    'Pack',
+    'Dus',
+    'Oh',
+    'Roll',
+    'Box',
+    'Rim',
+    'Lembar',
+    'Meter',
+    'Lusin',
+    'Batang',
+    'Botol',
+    'Kg',
+    'Pasang',
+    'Eksemplar',
+    'Liter',
+];
+
+function matchStandardSatuan(satuan) {
+    const clean = String(satuan || '').trim().toLowerCase();
+    return satuanOptions.find(opt => opt.toLowerCase() === clean) || null;
+}
+
+function resolveItemVolume(state, fallbackVolume) {
+    const parsed = parseInt(state?.volume, 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : (parseInt(fallbackVolume, 10) || 1);
+}
+
+function resolveItemSatuan(state, fallbackSatuan) {
+    if (!state) return fallbackSatuan || 'Unit';
+    if (state.satuan_type === 'Lainnya') {
+        return (state.satuan_custom || '').trim();
+    }
+    return state.satuan_type || state.satuan || fallbackSatuan || 'Unit';
+}
+
+function hasItemQtyChanged(item) {
+    const state = itemForms[item.id];
+    if (!state) return false;
+    const vol = resolveItemVolume(state, item.volume);
+    const sat = resolveItemSatuan(state, item.satuan);
+    return vol !== state.orig_volume || sat !== state.orig_satuan;
+}
+
+function buildItemFormState(item) {
+    const origVolume = Number(item.volume_usulan ?? item.volume);
+    const origSatuan = item.satuan_usulan ?? item.satuan ?? 'Unit';
+    const currentSatuan = item.satuan || 'Unit';
+    const matched = matchStandardSatuan(currentSatuan);
+
+    return {
+        keputusan: item.keputusan || '',
+        catatan: item.catatan || item.catatan_penolakan || '',
+        harga_satuan: item.harga_satuan || 0,
+        status_tindak_lanjut: item.status_tindak_lanjut || '',
+        volume: Number(item.volume),
+        satuan: currentSatuan,
+        satuan_type: matched || 'Lainnya',
+        satuan_custom: matched ? '' : currentSatuan,
+        orig_volume: origVolume,
+        orig_satuan: origSatuan,
+        saving: false,
+    };
+}
+
 // Local validation state per item
 const itemForms = reactive({});
-props.submission.programs?.forEach(program => {
-    program.items?.forEach(item => {
-        itemForms[item.id] = {
-            keputusan: item.keputusan || '',
-            catatan: item.catatan || item.catatan_penolakan || '',
-            harga_satuan: item.harga_satuan || 0,
-            status_tindak_lanjut: item.status_tindak_lanjut || '',
-            saving: false,
-        };
+function syncItemForms(submission) {
+    submission?.programs?.forEach(program => {
+        program.items?.forEach(item => {
+            itemForms[item.id] = buildItemFormState(item);
+        });
     });
-});
+}
+syncItemForms(props.submission);
+
+watch(() => props.submission, (newSub) => {
+    syncItemForms(newSub);
+}, { deep: true });
+
+function onSatuanTypeChange(item) {
+    const state = itemForms[item.id];
+    if (!state) return;
+    if (state.satuan_type === 'Lainnya') {
+        state.satuan = (state.satuan_custom || '').trim();
+    } else {
+        state.satuan = state.satuan_type;
+        state.satuan_custom = '';
+    }
+}
 
 function onKeputusanChange(item) {
     const state = itemForms[item.id];
@@ -115,6 +197,7 @@ function onKeputusanChange(item) {
         if (!state.harga_satuan || state.harga_satuan <= 0) {
             state.harga_satuan = item.harga_satuan || 0;
         }
+        resetStateVolumeToOrig(state);
     } else if (state.keputusan === 'disetujui_dengan_catatan') {
         state.status_tindak_lanjut = 'Disetujui dengan Catatan';
         if (!state.harga_satuan || state.harga_satuan <= 0) {
@@ -123,11 +206,21 @@ function onKeputusanChange(item) {
     } else if (state.keputusan === 'belum_disetujui') {
         state.status_tindak_lanjut = 'Belum Disetujui';
         state.harga_satuan = 0;
+        resetStateVolumeToOrig(state);
     } else {
         state.status_tindak_lanjut = '';
         state.catatan = '';
         state.harga_satuan = 0;
+        resetStateVolumeToOrig(state);
     }
+}
+
+function resetStateVolumeToOrig(state) {
+    state.volume = state.orig_volume;
+    const matched = matchStandardSatuan(state.orig_satuan);
+    state.satuan = state.orig_satuan;
+    state.satuan_type = matched || 'Lainnya';
+    state.satuan_custom = matched ? '' : state.orig_satuan;
 }
 
 const programSaving = reactive({});
@@ -142,7 +235,7 @@ function getProgramTotalAnggaran(program) {
     return program.items.reduce((total, it) => {
         const state = itemForms[it.id];
         if (state?.keputusan === 'disetujui' || state?.keputusan === 'disetujui_dengan_catatan') {
-            return total + ((parseFloat(state.harga_satuan) || 0) * it.volume);
+            return total + ((parseFloat(state.harga_satuan) || 0) * resolveItemVolume(state, it.volume));
         }
         return total;
     }, 0);
@@ -162,9 +255,30 @@ function saveProgram(program) {
             continue;
         }
 
-        if ((state.keputusan === 'disetujui_dengan_catatan' || state.keputusan === 'belum_disetujui') && !state.catatan?.trim()) {
-            const label = state.keputusan === 'disetujui_dengan_catatan' ? 'Disetujui dengan Catatan' : 'Belum Disetujui';
-            addToast(`Catatan wajib diisi untuk item "${item.kebutuhan}" (${label}).`, 'error');
+        const effectiveVolume = parseInt(state.volume, 10);
+        const effectiveSatuan = resolveItemSatuan(state, item.satuan);
+
+        if (state.keputusan === 'disetujui_dengan_catatan') {
+            if (!Number.isFinite(effectiveVolume) || effectiveVolume < 1) {
+                addToast(`Volume disetujui untuk item "${item.kebutuhan}" minimal bernilai 1.`, 'error');
+                return;
+            }
+            if (!effectiveSatuan) {
+                addToast(`Satuan untuk item "${item.kebutuhan}" wajib diisi.`, 'error');
+                return;
+            }
+        }
+
+        const isQtyChanged = state.keputusan === 'disetujui_dengan_catatan'
+            && (effectiveVolume !== state.orig_volume || effectiveSatuan !== state.orig_satuan);
+
+        if (state.keputusan === 'belum_disetujui' && !state.catatan?.trim()) {
+            addToast(`Catatan wajib diisi untuk item "${item.kebutuhan}" (Belum Disetujui).`, 'error');
+            return;
+        }
+
+        if (state.keputusan === 'disetujui_dengan_catatan' && !state.catatan?.trim() && !isQtyChanged) {
+            addToast(`Catatan atau perubahan volume/satuan wajib diisi untuk item "${item.kebutuhan}" (Disetujui dengan Catatan).`, 'error');
             return;
         }
 
@@ -178,6 +292,8 @@ function saveProgram(program) {
             keputusan: state.keputusan,
             catatan: state.catatan || '',
             harga_satuan: state.harga_satuan || 0,
+            volume: state.keputusan === 'disetujui_dengan_catatan' ? effectiveVolume : state.orig_volume,
+            satuan: state.keputusan === 'disetujui_dengan_catatan' ? effectiveSatuan : state.orig_satuan,
         });
     }
 
@@ -229,18 +345,44 @@ async function finishReview() {
         return;
     }
 
-    // Check if any item 'disetujui_dengan_catatan' has no analisis_penggunaan
-    const pendingAnalysis = allItems.value.filter(it => 
-        itemForms[it.id]?.keputusan === 'disetujui_dengan_catatan' && !it.analisis_penggunaan?.trim()
-    );
+    // Check if any item 'disetujui_dengan_catatan' without volume/satuan adjustment has no analisis_penggunaan
+    const pendingAnalysis = allItems.value.filter(it => {
+        const state = itemForms[it.id];
+        const qtyModified = hasItemQtyChanged(it) || it.volume_usulan !== null || it.satuan_usulan !== null;
+        return state?.keputusan === 'disetujui_dengan_catatan' && !qtyModified && !it.analisis_penggunaan?.trim();
+    });
     if (pendingAnalysis.length > 0) {
         addToast(`Terdapat ${pendingAnalysis.length} item "Disetujui dengan Catatan" yang belum dilengkapi analisis penggunaan oleh pengaju. Harap tunggu pengaju menyertakan analisis penggunaan terlebih dahulu.`, 'warning');
         return;
     }
 
+    const modifiedWithoutAnalysis = allItems.value.filter(it => {
+        const state = itemForms[it.id];
+        const qtyModified = hasItemQtyChanged(it) || it.volume_usulan !== null || it.satuan_usulan !== null;
+        return state?.keputusan === 'disetujui_dengan_catatan' && qtyModified && !it.analisis_penggunaan?.trim();
+    });
+
+    const hasUnsaved = allItems.value.some(it => {
+        const state = itemForms[it.id];
+        if (!state || !state.keputusan) return false;
+        return state.keputusan !== (it.keputusan || '')
+            || (state.catatan || '') !== (it.catatan || it.catatan_penolakan || '')
+            || Number(state.harga_satuan || 0) !== Number(it.harga_satuan || 0)
+            || resolveItemVolume(state, it.volume) !== Number(it.volume)
+            || resolveItemSatuan(state, it.satuan) !== (it.satuan || '');
+    });
+    if (hasUnsaved) {
+        addToast('Terdapat perubahan validasi yang belum disimpan. Silakan klik "Simpan Validasi Program Ini" terlebih dahulu.', 'warning');
+        return;
+    }
+
+    const confirmText = modifiedWithoutAnalysis.length > 0
+        ? `Terdapat ${modifiedWithoutAnalysis.length} item dengan penyesuaian volume/satuan oleh Anda yang belum disertai analisis tambahan dari pengaju. Tetap selesaikan peninjauan dengan volume & satuan yang telah Anda tetapkan?`
+        : 'Surat Keputusan resmi (tanpa harga) akan langsung dapat diunduh oleh pengaju setelah proses peninjauan diselesaikan.';
+
     const result = await showConfirm({
         title: 'Selesaikan Peninjauan RKA?',
-        text: 'Surat Keputusan resmi (tanpa harga) akan langsung dapat diunduh oleh pengaju setelah proses peninjauan diselesaikan.',
+        text: confirmText,
         icon: 'question',
         confirmText: 'Ya, Selesaikan',
         cancelText: 'Batal',
@@ -275,12 +417,13 @@ const stats = computed(() => {
 
     items.forEach(it => {
         const state = itemForms[it.id];
+        const qty = resolveItemVolume(state, it.volume);
         if (state?.keputusan === 'disetujui') {
             disetujui++;
-            totalAnggaran += (parseFloat(state.harga_satuan) || 0) * it.volume;
+            totalAnggaran += (parseFloat(state.harga_satuan) || 0) * qty;
         } else if (state?.keputusan === 'disetujui_dengan_catatan') {
             disetujuiCatatan++;
-            totalAnggaran += (parseFloat(state.harga_satuan) || 0) * it.volume;
+            totalAnggaran += (parseFloat(state.harga_satuan) || 0) * qty;
         } else if (state?.keputusan === 'belum_disetujui') {
             belumDisetujui++;
         } else {
@@ -560,11 +703,11 @@ function toggleAllPrograms() {
                             <thead>
                                 <tr class="bg-white border-b border-slate-200/80 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                                     <th class="py-2.5 px-2 text-center w-[4%]">NO</th>
-                                    <th class="py-2.5 px-2 w-[26%]">RINCIAN KEBUTUHAN</th>
-                                    <th class="py-2.5 px-2 text-center w-[8%]">VOL &amp; SATUAN</th>
+                                    <th class="py-2.5 px-2 w-[23%]">RINCIAN KEBUTUHAN</th>
+                                    <th class="py-2.5 px-2 text-center w-[13%]">VOL &amp; SATUAN</th>
                                     <th class="py-2.5 px-2 w-[9%]">REF / KET</th>
                                     <th class="py-2.5 px-2 w-[15%]">KEPUTUSAN</th>
-                                    <th class="py-2.5 px-2 w-[20%]">CATATAN</th>
+                                    <th class="py-2.5 px-2 w-[18%]">CATATAN</th>
                                     <th class="py-2.5 px-2 w-[10%]">HARGA SATUAN</th>
                                     <th class="py-2.5 px-2 text-right w-[8%]">TOTAL</th>
                                 </tr>
@@ -584,22 +727,58 @@ function toggleAllPrograms() {
                                         <p v-if="item.spesifikasi" class="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
                                             {{ item.spesifikasi }}
                                         </p>
-                                        <!-- Analisis Penggunaan dari Pengaju / Status Menunggu (Clean & Minimalist) -->
+                                        <!-- Analisis Penggunaan / Penyesuaian Volume dari Pengaju & Waka -->
+                                        <div v-if="itemForms[item.id].keputusan === 'disetujui_dengan_catatan' && hasItemQtyChanged(item)"
+                                             class="mt-1.5 inline-flex items-center gap-1.5 text-[11px] text-amber-800 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-md mr-1.5">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>
+                                            <span>Disetujui {{ resolveItemVolume(itemForms[item.id], item.volume) }} {{ resolveItemSatuan(itemForms[item.id], item.satuan) || '-' }} (Usulan awal: {{ itemForms[item.id].orig_volume }} {{ itemForms[item.id].orig_satuan }})</span>
+                                        </div>
                                         <div v-if="item.analisis_penggunaan" class="mt-2 p-2 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700 leading-relaxed">
                                             <span class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block mb-0.5">Analisis Penggunaan:</span>
                                             <p class="text-slate-800 leading-relaxed font-normal">{{ item.analisis_penggunaan }}</p>
                                         </div>
                                         <div v-else-if="itemForms[item.id].keputusan === 'disetujui_dengan_catatan'" class="mt-1.5 inline-flex items-center gap-1.5 text-[11px] text-slate-600 bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-md">
                                             <span class="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"></span>
-                                            <span>Menunggu analisis penggunaan dari pengaju</span>
+                                            <span>{{ hasItemQtyChanged(item) ? 'Opsional: menunggu analisis pengaju' : 'Menunggu analisis penggunaan dari pengaju' }}</span>
                                         </div>
                                     </td>
 
-                                    <!-- Volume & Satuan -->
-                                    <td class="py-2.5 px-2 text-center align-top whitespace-nowrap">
-                                        <div class="min-h-[36px] flex flex-col items-center justify-center">
+                                    <!-- Volume & Satuan (Editable saat Disetujui dengan Catatan) -->
+                                    <td class="py-2.5 px-2 text-center align-top">
+                                        <div v-if="itemForms[item.id].keputusan === 'disetujui_dengan_catatan' && submission.status !== 'selesai'" class="space-y-1.5">
+                                            <div class="flex items-center gap-1">
+                                                <input v-model.number="itemForms[item.id].volume"
+                                                       type="number" min="1"
+                                                       title="Volume disetujui Waka"
+                                                       class="w-[54px] h-[34px] px-1.5 text-center text-xs font-bold text-slate-900 rounded-lg border border-amber-300 bg-amber-50/30 focus:ring-1 focus:ring-amber-400 focus:border-amber-400 outline-none shrink-0" />
+                                                <select v-model="itemForms[item.id].satuan_type"
+                                                        @change="onSatuanTypeChange(item)"
+                                                        title="Satuan disetujui Waka"
+                                                        class="w-full min-w-0 h-[34px] px-1.5 text-[11px] font-medium text-slate-800 rounded-lg border border-amber-300 bg-amber-50/30 focus:ring-1 focus:ring-amber-400 focus:border-amber-400 outline-none">
+                                                    <option v-for="sat in satuanOptions" :key="sat" :value="sat">{{ sat }}</option>
+                                                    <option value="Lainnya">Lainnya...</option>
+                                                </select>
+                                            </div>
+                                            <input v-if="itemForms[item.id].satuan_type === 'Lainnya'"
+                                                   v-model="itemForms[item.id].satuan_custom"
+                                                   @input="itemForms[item.id].satuan = itemForms[item.id].satuan_custom"
+                                                   type="text"
+                                                   placeholder="Ketik satuan..."
+                                                   class="w-full h-[30px] px-2 text-[11px] text-slate-800 rounded-lg border border-amber-300 bg-white focus:ring-1 focus:ring-amber-400 focus:border-amber-400 outline-none" />
+                                            <div v-if="hasItemQtyChanged(item)" class="text-[10px] font-medium text-amber-700 leading-tight">
+                                                Usulan: <span class="line-through text-slate-400">{{ itemForms[item.id].orig_volume }} {{ itemForms[item.id].orig_satuan }}</span>
+                                            </div>
+                                            <div v-else class="text-[10px] text-slate-400 leading-tight">
+                                                Dapat diubah Waka
+                                            </div>
+                                        </div>
+                                        <div v-else class="min-h-[36px] flex flex-col items-center justify-center whitespace-nowrap">
                                             <span class="font-bold text-slate-900 text-xs">{{ item.volume }}</span>
                                             <span class="block text-[11px] text-slate-400">{{ item.satuan }}</span>
+                                            <span v-if="item.volume_usulan !== null && (item.volume_usulan != item.volume || item.satuan_usulan !== item.satuan)"
+                                                  class="block text-[10px] text-amber-700 mt-0.5">
+                                                Usulan: {{ item.volume_usulan }} {{ item.satuan_usulan }}
+                                            </span>
                                         </div>
                                     </td>
 
@@ -638,7 +817,7 @@ function toggleAllPrograms() {
                                         <div v-if="itemForms[item.id].keputusan === 'disetujui_dengan_catatan'">
                                             <textarea v-model="itemForms[item.id].catatan"
                                                       rows="2"
-                                                      placeholder="Tuliskan catatan persetujuan (wajib)..."
+                                                      :placeholder="hasItemQtyChanged(item) ? 'Catatan penyesuaian (otomatis terisi jika kosong)...' : 'Tuliskan catatan / penyesuaian...'"
                                                       class="w-full h-[52px] px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 placeholder:text-slate-400 focus:ring-1 focus:ring-slate-400 focus:border-slate-400 outline-none resize-none block leading-relaxed"></textarea>
                                         </div>
                                         <div v-else-if="itemForms[item.id].keputusan === 'belum_disetujui'">
@@ -672,7 +851,7 @@ function toggleAllPrograms() {
                                     <!-- Total Harga (Clean Styling) -->
                                     <td class="py-2.5 px-2 align-top text-right font-bold text-xs whitespace-nowrap">
                                         <div v-if="itemForms[item.id].keputusan === 'disetujui' || itemForms[item.id].keputusan === 'disetujui_dengan_catatan'" class="h-[36px] flex items-center justify-end font-bold text-slate-800">
-                                            {{ formatRupiah((itemForms[item.id].harga_satuan || 0) * item.volume) }}
+                                            {{ formatRupiah((itemForms[item.id].harga_satuan || 0) * resolveItemVolume(itemForms[item.id], item.volume)) }}
                                         </div>
                                         <div v-else class="h-[36px] flex items-center justify-end font-normal text-slate-300">-</div>
                                     </td>

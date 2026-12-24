@@ -261,7 +261,11 @@ class RkaSubmissionController extends Controller
                     if ($itemId && isset($existingItems[$itemId])) {
                         $existing = $existingItems[$itemId];
                         $submittedIds[] = $itemId;
-                        $newVol = (int) $itemData['volume'];
+                        $isAdjustedByWaka = $existing->keputusan === 'disetujui_dengan_catatan'
+                            && ($existing->volume_usulan !== null || $existing->satuan_usulan !== null);
+
+                        $newVol = $isAdjustedByWaka ? (int) $existing->volume : (int) $itemData['volume'];
+                        $newSatuan = $isAdjustedByWaka ? $existing->satuan : $itemData['satuan'];
                         $newTotal = $existing->harga_satuan !== null ? ((float) $existing->harga_satuan * $newVol) : null;
 
                         $existing->update([
@@ -269,7 +273,7 @@ class RkaSubmissionController extends Controller
                             'spesifikasi'         => $itemData['spesifikasi'] ?? null,
                             'analisis_penggunaan' => $itemData['analisis_penggunaan'] ?? null,
                             'volume'              => $newVol,
-                            'satuan'              => $itemData['satuan'],
+                            'satuan'              => $newSatuan,
                             'link_referensi'      => $itemData['link_referensi'] ?? null,
                             'keterangan'          => $itemData['keterangan'] ?? null,
                             'total_harga'         => $newTotal,
@@ -355,7 +359,7 @@ class RkaSubmissionController extends Controller
         NotifikasiService::kirimMassal(
             $wakaUserIds,
             'Analisis Penggunaan Disertakan',
-            "Pengaju ({$unitName}) telah menyertakan analisis penggunaan untuk barang '{$item->kebutuhan}'.",
+            "Pengaju ({$unitName}) telah menyertakan analisis penggunaan untuk barang '{$item->kebutuhan}' ({$item->volume} {$item->satuan}).",
             "/waka/rka/{$submission->id}/review",
             'info'
         );

@@ -364,8 +364,18 @@ const statusConfig = {
                                                     </div>
                                                 </td>
                                                 <td class="py-2.5 px-3 text-slate-500 dark:text-slate-400">{{ it.spesifikasi || '-' }}</td>
-                                                <td class="py-2.5 px-3 text-center font-bold text-slate-800 dark:text-slate-200">{{ it.volume }}</td>
-                                                <td class="py-2.5 px-3 text-center text-slate-500 dark:text-slate-400">{{ it.satuan }}</td>
+                                                <td class="py-2.5 px-3 text-center font-bold text-slate-800 dark:text-slate-200">
+                                                    <span>{{ it.volume }}</span>
+                                                    <span v-if="it.volume_usulan !== null && (it.volume_usulan != it.volume || it.satuan_usulan !== it.satuan)" class="block text-[10px] font-normal text-slate-400 line-through">
+                                                        {{ it.volume_usulan }}
+                                                    </span>
+                                                </td>
+                                                <td class="py-2.5 px-3 text-center text-slate-500 dark:text-slate-400">
+                                                    <span>{{ it.satuan }}</span>
+                                                    <span v-if="it.volume_usulan !== null && (it.volume_usulan != it.volume || it.satuan_usulan !== it.satuan)" class="block text-[10px] text-slate-400 line-through">
+                                                        {{ it.satuan_usulan }}
+                                                    </span>
+                                                </td>
                                                 <td class="py-2.5 px-3 text-right font-medium text-amber-600 dark:text-amber-400">
                                                     <span v-if="it.keputusan === 'disetujui' || it.keputusan === 'disetujui_dengan_catatan'">
                                                         Menunggu Finalisasi
@@ -416,6 +426,9 @@ const statusConfig = {
                                                             <span class="text-slate-400 text-[10px]">Vol:</span>
                                                             <strong class="font-extrabold">{{ it.volume }}</strong>
                                                             <span>{{ it.satuan }}</span>
+                                                            <span v-if="it.volume_usulan !== null && (it.volume_usulan != it.volume || it.satuan_usulan !== it.satuan)" class="text-[10px] text-slate-400 line-through">
+                                                                ({{ it.volume_usulan }} {{ it.satuan_usulan }})
+                                                            </span>
                                                         </span>
                                                         <span v-if="it.keputusan === 'disetujui' || it.keputusan === 'disetujui_dengan_catatan'" 
                                                               class="text-[11px] font-medium text-amber-600 dark:text-amber-400">
@@ -635,8 +648,18 @@ const statusConfig = {
                                                     </div>
                                                 </td>
                                                 <td class="py-2.5 px-3 text-slate-500 dark:text-slate-400">{{ it.spesifikasi || '-' }}</td>
-                                                <td class="py-2.5 px-3 text-center font-bold text-slate-800 dark:text-slate-200">{{ it.volume }}</td>
-                                                <td class="py-2.5 px-3 text-center text-slate-500 dark:text-slate-400">{{ it.satuan }}</td>
+                                                <td class="py-2.5 px-3 text-center font-bold text-slate-800 dark:text-slate-200">
+                                                    <span>{{ it.volume }}</span>
+                                                    <span v-if="it.volume_usulan !== null && (it.volume_usulan != it.volume || it.satuan_usulan !== it.satuan)" class="block text-[10px] font-normal text-slate-400 line-through">
+                                                        {{ it.volume_usulan }}
+                                                    </span>
+                                                </td>
+                                                <td class="py-2.5 px-3 text-center text-slate-500 dark:text-slate-400">
+                                                    <span>{{ it.satuan }}</span>
+                                                    <span v-if="it.volume_usulan !== null && (it.volume_usulan != it.volume || it.satuan_usulan !== it.satuan)" class="block text-[10px] text-slate-400 line-through">
+                                                        {{ it.satuan_usulan }}
+                                                    </span>
+                                                </td>
                                                 <td class="py-2.5 px-3 text-right font-bold text-emerald-700 dark:text-emerald-400">
                                                     <span v-if="it.keputusan === 'disetujui' || it.keputusan === 'disetujui_dengan_catatan'">
                                                         {{ formatRupiah(Number(it.anggaran_jumlah) > 0 ? it.anggaran_jumlah : 0) }}
@@ -687,6 +710,9 @@ const statusConfig = {
                                                             <span class="text-slate-400 text-[10px]">Vol:</span>
                                                             <strong class="font-extrabold">{{ it.volume }}</strong>
                                                             <span>{{ it.satuan }}</span>
+                                                            <span v-if="it.volume_usulan !== null && (it.volume_usulan != it.volume || it.satuan_usulan !== it.satuan)" class="text-[10px] text-slate-400 line-through">
+                                                                ({{ it.volume_usulan }} {{ it.satuan_usulan }})
+                                                            </span>
                                                         </span>
                                                         <span v-if="it.keputusan === 'disetujui' || it.keputusan === 'disetujui_dengan_catatan'" 
                                                               class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-400 text-xs font-bold font-mono">

@@ -26,7 +26,9 @@ class RkaItem extends Model
         'spesifikasi',
         'analisis_penggunaan',
         'volume',
+        'volume_usulan',
         'satuan',
+        'satuan_usulan',
         'link_referensi',
         'keterangan',
         'keputusan',
@@ -50,6 +52,7 @@ class RkaItem extends Model
     {
         return [
             'volume'               => 'integer',
+            'volume_usulan'        => 'integer',
             'harga_satuan'         => 'decimal:2',
             'total_harga'          => 'decimal:2',
             'anggaran_barang_jasa' => 'decimal:2',

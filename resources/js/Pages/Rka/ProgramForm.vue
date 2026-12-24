@@ -179,7 +179,9 @@ const form = reactive({
                 spesifikasi: item.spesifikasi || '',
                 analisis_penggunaan: item.analisis_penggunaan || '',
                 volume: item.volume,
+                volume_usulan: item.volume_usulan ?? null,
                 satuan: item.satuan || 'Unit',
+                satuan_usulan: item.satuan_usulan ?? null,
                 satuan_type: isStandard ? (item.satuan || 'Unit') : 'Lainnya',
                 satuan_custom: isStandard ? '' : (item.satuan || ''),
                 link_referensi: item.link_referensi || '',
@@ -256,8 +258,10 @@ function saveProgram() {
         } else {
             it.satuan = it.satuan_type || it.satuan || 'Unit';
         }
-        // Wajib jika barang disetujui dengan catatan oleh Waka Sarpras
-        if (it.keputusan === 'disetujui_dengan_catatan' && !it.analisis_penggunaan?.trim()) {
+        // Wajib jika barang disetujui dengan catatan tanpa perubahan volume/satuan oleh Waka Sarpras
+        const isAdjusted = it.volume_usulan !== null && it.volume_usulan !== undefined
+            && (Number(it.volume_usulan) !== Number(it.volume) || it.satuan_usulan !== it.satuan);
+        if (it.keputusan === 'disetujui_dengan_catatan' && !isAdjusted && !it.analisis_penggunaan?.trim()) {
             addToast(`Barang "${it.kebutuhan}" pada baris ${i + 1} berstatus Disetujui dengan Catatan. Anda wajib menyertakan analisis penggunaan sesuai catatan Waka Sarpras.`, 'warning');
             return;
         }
@@ -496,7 +500,8 @@ function formatDate(dateStr) {
                                     Volume <span class="text-rose-500">*</span>
                                 </label>
                                 <input v-model.number="item.volume" type="number" min="1" placeholder="1"
-                                       class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-emerald-500 text-center font-bold transition" />
+                                       :disabled="item.keputusan === 'disetujui_dengan_catatan' && item.volume_usulan !== null"
+                                       class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-emerald-500 text-center font-bold transition disabled:bg-slate-100 disabled:text-slate-600" />
                             </div>
 
                             <!-- Satuan -->
@@ -507,8 +512,9 @@ function formatDate(dateStr) {
 
                                 <!-- Trigger Button (Menyerupai Select Box) -->
                                 <button type="button"
+                                        :disabled="item.keputusan === 'disetujui_dengan_catatan' && item.volume_usulan !== null"
                                         @click.stop="toggleSatuanDropdown(idx)"
-                                        class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-emerald-500 transition cursor-pointer flex items-center justify-between gap-1 shadow-2xs hover:border-slate-300">
+                                        class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-emerald-500 transition cursor-pointer flex items-center justify-between gap-1 shadow-2xs hover:border-slate-300 disabled:bg-slate-100 disabled:text-slate-600 disabled:cursor-not-allowed">
                                     <span class="truncate font-medium text-slate-800">
                                         {{ item.satuan_type === 'Lainnya' ? (item.satuan_custom ? item.satuan_custom : 'Lainnya') : (item.satuan_type || item.satuan || 'Unit') }}
                                     </span>
@@ -584,18 +590,24 @@ function formatDate(dateStr) {
                                        class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 placeholder:text-slate-300 focus:outline-none focus:border-emerald-500 transition" />
                             </div>
 
-                            <!-- Penjabaran / Analisis Penggunaan jika Disetujui dengan Catatan oleh Waka (Wajib, Clean) -->
+                            <!-- Penjabaran / Analisis Penggunaan jika Disetujui dengan Catatan oleh Waka -->
                             <div v-if="item.keputusan === 'disetujui_dengan_catatan'" class="md:col-span-12 p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5 transition">
                                 <div class="flex items-center justify-between flex-wrap gap-2">
                                     <label class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                                         <AlertCircle class="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                                        <span>Analisis Penggunaan (Wajib - Sesuai Catatan Waka)</span>
-                                        <span class="text-rose-500 font-extrabold">*</span>
+                                        <span>Analisis Penggunaan ({{ item.volume_usulan !== null ? 'Opsional - Volume/Satuan Disesuaikan Waka' : 'Wajib - Sesuai Catatan Waka' }})</span>
+                                        <span v-if="item.volume_usulan === null" class="text-rose-500 font-extrabold">*</span>
                                     </label>
                                     <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-600">
                                         <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                                         Disetujui dg Catatan
                                     </span>
+                                </div>
+
+                                <!-- Box Penyesuaian Volume/Satuan oleh Waka -->
+                                <div v-if="item.volume_usulan !== null && (Number(item.volume_usulan) !== Number(item.volume) || item.satuan_usulan !== item.satuan)"
+                                     class="p-2.5 rounded-lg bg-amber-50/80 border border-amber-200/80 text-xs text-amber-900">
+                                    Disetujui sebanyak <strong>{{ item.volume }} {{ item.satuan }}</strong> (diubah oleh Waka dari usulan awal <span class="line-through text-slate-500">{{ item.volume_usulan }} {{ item.satuan_usulan }}</span>).
                                 </div>
 
                                 <!-- Box Catatan Waka -->

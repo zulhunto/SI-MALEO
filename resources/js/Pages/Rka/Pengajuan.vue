@@ -203,16 +203,26 @@ const allItems = computed(() => {
     return props.submission?.programs?.flatMap(p => p.items?.map(it => ({ ...it, programName: p.nama_program })) || []) || [];
 });
 
+function isAdjustedByWaka(item) {
+    return item?.volume_usulan !== null
+        && item?.volume_usulan !== undefined
+        && (Number(item.volume_usulan) !== Number(item.volume) || item.satuan_usulan !== item.satuan);
+}
+
 const itemsWithCatatan = computed(() => {
     return allItems.value.filter(it => it.keputusan === 'disetujui_dengan_catatan');
 });
 
+const adjustedCatatanItems = computed(() => {
+    return itemsWithCatatan.value.filter(it => isAdjustedByWaka(it));
+});
+
 const pendingCatatanItems = computed(() => {
-    return itemsWithCatatan.value.filter(it => !it.analisis_penggunaan?.trim());
+    return itemsWithCatatan.value.filter(it => !isAdjustedByWaka(it) && !it.analisis_penggunaan?.trim());
 });
 
 const completedCatatanItems = computed(() => {
-    return itemsWithCatatan.value.filter(it => !!it.analisis_penggunaan?.trim());
+    return itemsWithCatatan.value.filter(it => isAdjustedByWaka(it) || !!it.analisis_penggunaan?.trim());
 });
 
 function hasItemDetails(item) {
@@ -377,7 +387,7 @@ function saveAnalisis() {
                 </div>
             </div>
 
-            <!-- Feedback Banner jika ada Item Disetujui dengan Catatan (Clean & Minimalist) -->
+            <!-- Feedback Banner jika ada Item Disetujui dengan Catatan (Wajib Analisis) -->
             <div v-if="pendingCatatanItems.length > 0" class="mb-5 p-3.5 rounded-xl bg-white border border-slate-200/80 shadow-2xs flex items-center justify-between gap-4 flex-wrap">
                 <div class="flex items-center gap-3">
                     <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 border border-amber-200/60">
@@ -404,8 +414,31 @@ function saveAnalisis() {
                 </div>
             </div>
 
+            <!-- Info Banner jika ada Item dengan Penyesuaian Volume/Satuan oleh Waka -->
+            <div v-if="adjustedCatatanItems.length > 0" class="mb-5 p-3.5 rounded-xl bg-amber-50/70 border border-amber-200/80 shadow-2xs flex items-start gap-3">
+                <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 border border-amber-200">
+                    <AlertCircle class="w-4 h-4" />
+                </div>
+                <div class="min-w-0 flex-1">
+                    <h4 class="text-xs font-bold text-amber-900">
+                        Penyesuaian Volume / Satuan oleh Waka Sarpras ({{ adjustedCatatanItems.length }} item)
+                    </h4>
+                    <p class="text-[11px] text-amber-800/90 mt-0.5 leading-relaxed">
+                        Item berikut disetujui dengan catatan sesuai jumlah dan satuan yang telah disesuaikan Waka Sarpras:
+                    </p>
+                    <div class="flex flex-wrap gap-1.5 mt-2">
+                        <span v-for="adj in adjustedCatatanItems" :key="adj.id"
+                              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-amber-200 text-[11px] text-slate-800 font-medium">
+                            <strong class="text-slate-900">{{ adj.kebutuhan }}:</strong>
+                            <span class="font-bold text-amber-700">{{ adj.volume }} {{ adj.satuan }}</span>
+                            <span class="text-slate-400 text-[10px]">(usulan {{ adj.volume_usulan }} {{ adj.satuan_usulan }})</span>
+                        </span>
+                    </div>
+                </div>
+            </div>
+
             <!-- Banner Semua Analisis Catatan Telah Lengkap (Clean) -->
-            <div v-else-if="itemsWithCatatan.length > 0 && completedCatatanItems.length === itemsWithCatatan.length && submission?.status !== 'selesai'" 
+            <div v-if="pendingCatatanItems.length === 0 && itemsWithCatatan.length > 0 && completedCatatanItems.length === itemsWithCatatan.length && submission?.status !== 'selesai'" 
                  class="mb-5 p-3 rounded-xl bg-white border border-emerald-200/80 shadow-2xs flex items-center gap-2.5">
                 <CheckCircle2 class="w-4 h-4 text-emerald-600 shrink-0" />
                 <span class="text-xs text-slate-600">
@@ -524,10 +557,16 @@ function saveAnalisis() {
                                                 {{ item.spesifikasi || '-' }}
                                             </td>
                                             <td class="py-3 px-3 text-center font-bold text-slate-800 align-top">
-                                                {{ item.volume }}
+                                                <span>{{ item.volume }}</span>
+                                                <span v-if="isAdjustedByWaka(item)" class="block text-[10px] font-normal text-slate-400 line-through">
+                                                    {{ item.volume_usulan }}
+                                                </span>
                                             </td>
                                             <td class="py-3 px-3 text-center text-slate-500 align-top">
-                                                {{ item.satuan }}
+                                                <span>{{ item.satuan }}</span>
+                                                <span v-if="isAdjustedByWaka(item)" class="block text-[10px] text-slate-400 line-through">
+                                                    {{ item.satuan_usulan }}
+                                                </span>
                                             </td>
                                             <td class="py-3 px-3 text-center align-top">
                                                 <a v-if="item.link_referensi" 
@@ -547,11 +586,15 @@ function saveAnalisis() {
                                                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                                                     Disetujui
                                                 </span>
-                                                <span v-else-if="item.keputusan === 'disetujui_dengan_catatan'" 
-                                                      class="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-600">
-                                                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-                                                    Disetujui dg Catatan
-                                                </span>
+                                                <div v-else-if="item.keputusan === 'disetujui_dengan_catatan'" class="inline-flex flex-col items-center">
+                                                    <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-600">
+                                                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                                                        Disetujui dg Catatan
+                                                    </span>
+                                                    <span v-if="isAdjustedByWaka(item)" class="text-[10px] font-semibold text-amber-700 mt-0.5">
+                                                        Sebanyak {{ item.volume }} {{ item.satuan }} (diubah Waka)
+                                                    </span>
+                                                </div>
                                                 <span v-else-if="item.keputusan === 'belum_disetujui' || item.keputusan === 'ditolak'" 
                                                       class="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600">
                                                     <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
@@ -572,6 +615,16 @@ function saveAnalisis() {
                                                 <div class="space-y-2.5 w-full">
                                                     <!-- Khusus Item Disetujui dengan Catatan -->
                                                     <template v-if="item.keputusan === 'disetujui_dengan_catatan'">
+                                                        <!-- Info Penyesuaian Volume/Satuan oleh Waka -->
+                                                        <div v-if="isAdjustedByWaka(item)" class="text-xs w-full bg-amber-50/70 border border-amber-200/80 rounded-lg px-3.5 py-2 text-amber-900 flex items-center justify-between flex-wrap gap-2">
+                                                            <span>
+                                                                Disetujui dengan catatan sebanyak <strong class="font-bold text-amber-800">{{ item.volume }} {{ item.satuan }}</strong> (diubah oleh Waka Sarpras).
+                                                            </span>
+                                                            <span class="text-[11px] text-slate-500">
+                                                                Usulan awal: <span class="line-through">{{ item.volume_usulan }} {{ item.satuan_usulan }}</span>
+                                                            </span>
+                                                        </div>
+
                                                         <!-- Catatan Waka -->
                                                         <div v-if="item.catatan || item.catatan_penolakan" class="text-xs w-full">
                                                             <span class="text-[10px] font-semibold text-slate-400 block mb-1">Catatan Waka:</span>
@@ -601,7 +654,10 @@ function saveAnalisis() {
                                                         <div v-else class="pt-0.5 flex items-center justify-between gap-3 flex-wrap bg-amber-50/60 border border-amber-200/70 rounded-lg px-3.5 py-2.5 w-full">
                                                             <div class="text-xs text-amber-800 flex items-center gap-2">
                                                                 <span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>
-                                                                <span>Item ini disetujui dengan catatan. Wajib menuliskan analisis penggunaan sebelum peninjauan diselesaikan.</span>
+                                                                <span v-if="isAdjustedByWaka(item)">
+                                                                    Disetujui sebanyak <strong>{{ item.volume }} {{ item.satuan }}</strong> (diubah Waka dari {{ item.volume_usulan }} {{ item.satuan_usulan }}). Lengkapi analisis penggunaan bila diperlukan.
+                                                                </span>
+                                                                <span v-else>Item ini disetujui dengan catatan. Wajib menuliskan analisis penggunaan sebelum peninjauan diselesaikan.</span>
                                                             </div>
                                                             <button v-if="canEdit" @click="openAnalisisModal(item, program)" 
                                                                     class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition cursor-pointer shrink-0">
@@ -671,6 +727,7 @@ function saveAnalisis() {
                                                     <span class="text-slate-400 text-[10px]">Vol:</span>
                                                     <strong class="font-extrabold text-slate-800">{{ item.volume }}</strong>
                                                     <span class="text-slate-500">{{ item.satuan }}</span>
+                                                    <span v-if="isAdjustedByWaka(item)" class="text-[10px] text-slate-400 line-through ml-0.5">({{ item.volume_usulan }} {{ item.satuan_usulan }})</span>
                                                 </span>
 
                                                 <a v-if="item.link_referensi" 
@@ -726,6 +783,11 @@ function saveAnalisis() {
                                 <div v-if="hasItemDetails(item)" class="space-y-2.5 pt-1">
                                     <!-- Disetujui dengan Catatan -->
                                     <template v-if="item.keputusan === 'disetujui_dengan_catatan'">
+                                        <!-- Penyesuaian Volume/Satuan Waka -->
+                                        <div v-if="isAdjustedByWaka(item)" class="p-3 rounded-xl bg-amber-50/80 border border-amber-200/80 text-xs text-amber-900">
+                                            <span class="font-bold">Disetujui {{ item.volume }} {{ item.satuan }}</span> (diubah oleh Waka dari usulan <span class="line-through">{{ item.volume_usulan }} {{ item.satuan_usulan }}</span>).
+                                        </div>
+
                                         <!-- Catatan Waka -->
                                         <div v-if="item.catatan || item.catatan_penolakan" class="p-3 rounded-xl bg-amber-50/60 border border-amber-200/70 text-xs">
                                             <div class="flex items-center gap-1.5 text-amber-800 font-bold text-[10px] uppercase tracking-wider mb-1">
@@ -758,7 +820,10 @@ function saveAnalisis() {
                                         <div v-else class="p-3.5 rounded-xl bg-amber-50 border border-amber-300 space-y-2">
                                             <div class="text-xs text-amber-900 flex items-start gap-2">
                                                 <AlertCircle class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                                                <span class="leading-snug">Disetujui dg catatan. <strong>Wajib</strong> mengisi analisis penggunaan agar disetujui final.</span>
+                                                <span v-if="isAdjustedByWaka(item)" class="leading-snug">
+                                                    Disetujui sebanyak <strong>{{ item.volume }} {{ item.satuan }}</strong> (diubah Waka dari {{ item.volume_usulan }} {{ item.satuan_usulan }}). Lengkapi analisis bila perlu.
+                                                </span>
+                                                <span v-else class="leading-snug">Disetujui dg catatan. <strong>Wajib</strong> mengisi analisis penggunaan agar disetujui final.</span>
                                             </div>
                                             <button v-if="canEdit" @click="openAnalisisModal(item, program)" 
                                                     class="w-full inline-flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold shadow-xs transition cursor-pointer">
@@ -851,6 +916,9 @@ function saveAnalisis() {
                         <div class="text-right">
                             <span class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Volume &amp; Satuan</span>
                             <span class="text-xs font-bold text-slate-800">{{ activeItem?.volume }} {{ activeItem?.satuan }}</span>
+                            <span v-if="isAdjustedByWaka(activeItem)" class="block text-[10px] text-amber-700 font-medium">
+                                Usulan awal: {{ activeItem?.volume_usulan }} {{ activeItem?.satuan_usulan }}
+                            </span>
                         </div>
                     </div>
 

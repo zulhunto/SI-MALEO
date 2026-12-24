@@ -236,8 +236,18 @@
                                 <br><span style="font-size:9.5px; color:#475569;">Ref: {{ $item->link_referensi }}</span>
                             @endif
                         </td>
-                        <td style="text-align: center;">{{ $item->volume }}</td>
-                        <td style="text-align: center;">{{ $item->satuan }}</td>
+                        <td style="text-align: center;">
+                            <strong>{{ $item->volume }}</strong>
+                            @if($item->volume_usulan !== null && ($item->volume_usulan != $item->volume || $item->satuan_usulan != $item->satuan))
+                                <br><span style="font-size: 8px; color: #64748b;">(Usulan: {{ $item->volume_usulan }})</span>
+                            @endif
+                        </td>
+                        <td style="text-align: center;">
+                            {{ $item->satuan }}
+                            @if($item->volume_usulan !== null && ($item->volume_usulan != $item->volume || $item->satuan_usulan != $item->satuan))
+                                <br><span style="font-size: 8px; color: #64748b;">({{ $item->satuan_usulan }})</span>
+                            @endif
+                        </td>
                         <td style="text-align: center; font-size: 9.5px;">
                             @if($item->keputusan === 'disetujui')
                                 <span style="font-weight: bold; color: #000000;">Disetujui</span>
